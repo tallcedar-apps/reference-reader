@@ -1,7 +1,7 @@
 /* Offline Service Worker for Reference Reader.
    Caches only the empty app shell so it opens 100% offline from the home screen.
    Your imported library stays privately in IndexedDB on your device. */
-var CACHE = "reference-reader-v1.0.0";
+var CACHE = "reference-reader-v1.0.1";
 var FILES = [
   "./",
   "./index.html",
@@ -27,10 +27,12 @@ self.addEventListener("message", function (e) {
 });
 
 self.addEventListener("activate", function (e) {
+  /* Only remove older caches of this app. Other apps on the same web address
+     (such as My Witnessing Notes) keep their own offline copies. */
   e.waitUntil(
     caches.keys().then(function (keys) {
       return Promise.all(
-        keys.filter(function (k) { return k !== CACHE; }).map(function (k) { return caches.delete(k); })
+        keys.filter(function (k) { return k.indexOf("reference-reader-") === 0 && k !== CACHE; }).map(function (k) { return caches.delete(k); })
       );
     }).then(function () {
       return self.clients.claim();

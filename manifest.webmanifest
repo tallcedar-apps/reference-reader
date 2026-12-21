@@ -1,6 +1,7 @@
 {
   "name": "Reference Reader",
   "short_name": "Reference Reader",
+  "id": "/reference-reader/",
   "description": "Private offline reference reader. Import your own library file once; everything stays on your device.",
   "start_url": "./",
   "scope": "./",
