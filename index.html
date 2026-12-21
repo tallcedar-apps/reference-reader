@@ -1,0 +1,2979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5c52">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>Reference Reader</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
+<script>
+(function(){
+  try {
+    var s = localStorage.getItem("rr-textSize");
+    var m = { s: "15px", m: "18px", l: "20px", xl: "22px", xx: "24px" };
+    if (s && m[s]) document.documentElement.style.setProperty("--fs", m[s]);
+  } catch (e) {}
+})();
+</script>
+<style>
+:root {
+  --bg: #f7f3ec;
+  --card: #ffffff;
+  --ink: #1f2328;
+  --muted: #5e6670;
+  --line: #e3ddd2;
+  --accent: #1f5c52;
+  --accent-dark: #16443c;
+  --accent-soft: #e3f0ed;
+  --go: #2e7d4f;
+  --go-dark: #256a42;
+  --warn-bg: #fff8e1;
+  --warn-border: #e6c766;
+  --warn-ink: #4d3b00;
+  --hl-bg: #fff3b0;
+  --hl-border: #e0b83d;
+  --danger: #b3261e;
+  --radius: 14px;
+  --fs: 18px;
+}
+html {
+  font-size: var(--fs);
+  -webkit-text-size-adjust: 100%;
+  min-height: 100%;
+  background-color: var(--accent);
+  background-image: linear-gradient(var(--bg), var(--bg));
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  overflow-x: clip;
+}
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* Top sticky bar */
+header.top {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--accent);
+  color: #fff;
+  padding: calc(6px + env(safe-area-inset-top)) 8px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 58px;
+  box-shadow: 0 1px 4px rgba(0,0,0,.15);
+}
+header.top h1 {
+  flex: 1;
+  margin: 0 4px;
+  font-size: clamp(16px, 1rem, 20px);
+  line-height: 1.2;
+  font-weight: 650;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+.tbtn {
+  background: rgba(255,255,255,.15);
+  border: 0;
+  color: #fff;
+  border-radius: 10px;
+  min-height: 46px;
+  min-width: 46px;
+  padding: 2px 10px;
+  font-size: 16px;
+  line-height: 1.15;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: none;
+}
+.tbtn:active { background: rgba(255,255,255,.3); }
+.tbtn.hidden { display: none; }
+
+/* Main container */
+main {
+  max-width: 740px;
+  margin: 0 auto;
+  padding: 14px 12px 36px;
+}
+
+/* Cards & sections */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.sec-title {
+  font-size: .88rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--muted);
+  margin: 16px 2px 8px;
+}
+.sec-title:first-child { margin-top: 2px; }
+
+/* Jump-to-ref bar */
+.jump-form {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  flex-wrap: wrap;
+}
+.jump-input {
+  flex: 1 1 180px;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 1.5px solid #cfc7b8;
+  border-radius: 11px;
+  background: #fff;
+  font-size: 1rem;
+}
+.jump-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.btn-go {
+  min-height: 48px;
+  min-width: 68px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--go);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  box-shadow: 0 2px 0 var(--go-dark);
+}
+.btn-go:active { transform: translateY(1px); box-shadow: none; }
+.btn-primary {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  box-shadow: 0 2px 0 var(--accent-dark);
+}
+.btn-primary:active { transform: translateY(1px); box-shadow: none; }
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  padding: 8px 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: .94rem;
+}
+.btn-outline:active { background: var(--accent-soft); }
+.btn-outline:disabled { opacity: .4; cursor: default; }
+
+.hint {
+  margin: 8px 2px 0;
+  font-size: .86rem;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.err-msg {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fdecea;
+  border: 1px solid #f5c2be;
+  color: var(--danger);
+  font-size: .9rem;
+  line-height: 1.35;
+}
+.info-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+  font-size: .9rem;
+  line-height: 1.4;
+}
+
+/* Big list buttons (Home & lists) */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.row-btn {
+  width: 100%;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 14px;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+}
+.row-btn:active { background: var(--accent-soft); }
+.row-btn .rb-main { flex: 1; min-width: 0; }
+.row-btn .rb-title {
+  font-weight: 650;
+  font-size: 1.05rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.row-btn .rb-sub {
+  color: var(--muted);
+  font-size: .86rem;
+  line-height: 1.35;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.row-btn .rb-chev {
+  color: var(--muted);
+  font-size: 22px;
+  flex: none;
+}
+.religion-card {
+  border-left: 5px solid var(--accent);
+}
+.religion-card.islam {
+  border-left-color: var(--go);
+}
+
+/* Chapter grid */
+.chap-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 8px;
+  margin: 8px 0 16px;
+}
+.chap-btn {
+  min-height: 50px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  font-weight: 650;
+  font-size: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chap-btn:active { background: var(--accent-soft); }
+
+/* Tabs / segmented pills */
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+.pill {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  font-weight: 600;
+  font-size: .88rem;
+  text-align: center;
+  line-height: 1.2;
+}
+.pill.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* Sticky translation switcher inside Quran Surah view */
+.trans-bar {
+  position: sticky;
+  top: var(--header-h, 58px);
+  z-index: 20;
+  background: var(--bg);
+  padding: 8px 0 6px;
+  margin: -6px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.trans-bar .pills { margin: 0; }
+
+/* Filter box inside lists */
+.filter-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 12px;
+  border: 1.5px solid #cfc7b8;
+  border-radius: 11px;
+  background: #fff;
+  margin-bottom: 12px;
+  font-size: .96rem;
+}
+
+/* Reading typography */
+.superscription {
+  background: #f2ece0;
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 0 0 12px;
+  font-style: italic;
+  color: #363d45;
+  font-size: .95rem;
+}
+.sec-heading {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: .95rem;
+  margin: 16px 2px 6px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.verse-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 13px;
+  margin-bottom: 8px;
+  scroll-margin-top: var(--sticky-offset, 72px);
+  overflow-wrap: anywhere;
+}
+.verse-card.hl {
+  background: var(--hl-bg);
+  border-color: var(--hl-border);
+  box-shadow: 0 0 0 2px rgba(224,184,61,.35);
+}
+.v-num {
+  display: inline-block;
+  font-weight: 750;
+  color: var(--accent);
+  margin-right: 7px;
+  font-size: .92rem;
+}
+.v-text {
+  white-space: pre-wrap;
+}
+.v-omitted {
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: .04em;
+}
+.v-omitted-note {
+  font-size: .84rem;
+  color: var(--muted);
+  font-style: italic;
+  margin-left: 6px;
+}
+
+/* Quran ayah extras */
+[data-ayah] { scroll-margin-top: var(--sticky-offset, 126px); }
+.superscription, .sec-heading { scroll-margin-top: var(--sticky-offset, 72px); }
+.ayah-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.cmp-btn {
+  border: 1px solid var(--line);
+  background: #faf7f2;
+  color: var(--accent);
+  border-radius: 8px;
+  padding: 4px 10px;
+  min-height: 44px;
+  font-size: .8rem;
+  font-weight: 650;
+}
+.cmp-btn:active { background: var(--accent-soft); }
+.cmp-box {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cmp-item {
+  background: #faf7f2;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: .94rem;
+}
+.cmp-label {
+  font-size: .8rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 2px;
+}
+
+/* Hadith cards */
+.hadith-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 13px 14px;
+  margin-bottom: 10px;
+  scroll-margin-top: var(--sticky-offset, 76px);
+  overflow-wrap: anywhere;
+}
+.hadith-card.hl {
+  background: var(--hl-bg);
+  border-color: var(--hl-border);
+  box-shadow: 0 0 0 2px rgba(224,184,61,.35);
+}
+.h-ref {
+  font-weight: 750;
+  color: var(--accent);
+  font-size: .95rem;
+  line-height: 1.3;
+}
+.h-inbook {
+  color: var(--muted);
+  font-size: .84rem;
+  margin-top: 2px;
+  margin-bottom: 8px;
+}
+.h-badge {
+  display: inline-block;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  border-radius: 6px;
+  padding: 1px 6px;
+  font-size: .78rem;
+  font-weight: 650;
+  margin-left: 6px;
+}
+.h-text {
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+/* Prev / Next bar */
+.nav-bar {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin: 14px 0;
+  flex-wrap: wrap;
+}
+.nav-bar .btn-outline { flex: 1 1 80px; padding: 8px 6px; font-size: .88rem; }
+
+/* Search screen */
+.search-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.search-select {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1.5px solid #cfc7b8;
+  border-radius: 11px;
+  background: #fff;
+  font-size: .96rem;
+}
+.res-card {
+  width: 100%;
+  text-align: left;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 8px;
+  display: block;
+}
+.res-card:active { background: var(--accent-soft); }
+.res-ref {
+  font-weight: 700;
+  color: var(--accent);
+  font-size: .92rem;
+  margin-bottom: 4px;
+}
+.res-col {
+  font-weight: 500;
+  color: var(--muted);
+  font-size: .82rem;
+  margin-left: 6px;
+}
+.res-snip {
+  font-size: .94rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+mark {
+  background: #ffe066;
+  color: inherit;
+  border-radius: 3px;
+  padding: 0 2px;
+}
+
+/* Text size modal */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0,0,0,.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal-bg.hidden { display: none; }
+.modal-box {
+  background: var(--card);
+  border-radius: 16px;
+  padding: 16px;
+  width: 100%;
+  max-width: 360px;
+  box-shadow: 0 8px 28px rgba(0,0,0,.22);
+}
+.modal-box h2 {
+  margin: 0 0 12px;
+  font-size: 1.05rem;
+}
+.size-row {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.size-btn {
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: #fff;
+  font-weight: 700;
+  font-size: 16px;
+}
+.size-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.loading-box {
+  text-align: center;
+  padding: 28px 16px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.foot-note {
+  text-align: center;
+  color: var(--muted);
+  font-size: .8rem;
+  margin-top: 22px;
+  line-height: 1.4;
+}
+.hidden { display: none !important; }
+.setup-card {
+  text-align: left;
+  padding: 20px 18px;
+}
+.setup-title {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ink);
+}
+.setup-lead {
+  margin: 0 0 14px;
+  color: var(--muted);
+  font-size: .95rem;
+  line-height: 1.5;
+}
+.setup-steps {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  color: var(--ink);
+  font-size: .92rem;
+  line-height: 1.55;
+}
+.setup-steps li { margin-bottom: 6px; }
+.btn-import {
+  width: 100%;
+  min-height: 52px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+  font-size: 1rem;
+  padding: 12px 16px;
+}
+.btn-import:active { background: var(--accent-dark); }
+.btn-import:disabled { opacity: .6; cursor: default; }
+.progress-wrap {
+  margin-top: 14px;
+}
+.progress-track {
+  width: 100%;
+  height: 12px;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--go);
+  transition: width .18s ease;
+}
+.progress-msg {
+  margin-top: 8px;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+.btn-subtle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 14px auto 0;
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: .88rem;
+  font-weight: 600;
+}
+.btn-subtle:active { background: var(--accent-soft); color: var(--ink); }
+.home-foot-wrap {
+  text-align: center;
+}
+.lib-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0 14px;
+}
+.lib-item {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.lib-name {
+  font-weight: 700;
+  font-size: .95rem;
+}
+.lib-meta {
+  font-size: .84rem;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.btn-danger {
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid #d99b97;
+  border-radius: 12px;
+  background: #fdecea;
+  color: var(--danger);
+  font-weight: 700;
+  font-size: .95rem;
+  padding: 10px 16px;
+}
+.btn-danger:active { background: #f8d4d0; }
+.btn-danger-solid {
+  width: 100%;
+  min-height: 48px;
+  border: none;
+  border-radius: 12px;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 700;
+  font-size: .95rem;
+  padding: 10px 16px;
+}
+.modal-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.modal-text {
+  margin: 0;
+  color: var(--muted);
+  font-size: .94rem;
+  line-height: 1.5;
+}
+.ok-msg {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #e8f5ee;
+  border: 1px solid #9fd4b6;
+  color: #1a5433;
+  font-size: .9rem;
+  font-weight: 600;
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <button type="button" class="tbtn hidden" id="btn-back" aria-label="Back">← Back</button>
+  <h1 id="top-title">Reference Reader</h1>
+  <button type="button" class="tbtn" id="btn-search-top" aria-label="Search">🔎</button>
+  <button type="button" class="tbtn" id="btn-size" aria-label="Text size">Aa</button>
+</header>
+
+<main id="app"></main>
+
+<div class="modal-bg hidden" id="size-modal" role="dialog" aria-modal="true" aria-labelledby="size-modal-title">
+  <div class="modal-box">
+    <h2 id="size-modal-title">Text size</h2>
+    <div class="size-row" id="size-row"></div>
+    <button type="button" class="btn-primary" id="size-close">Done</button>
+  </div>
+</div>
+
+<div class="modal-bg hidden" id="clear-modal" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title">
+  <div class="modal-box">
+    <h2 id="clear-modal-title">Clear Library?</h2>
+    <p class="modal-text">This removes all 6 imported collections from this device. You can re-import your private library file at any time.</p>
+    <div class="modal-actions">
+      <button type="button" class="btn-danger-solid" id="clear-confirm">Yes, Clear Library</button>
+      <button type="button" class="btn-outline" id="clear-cancel">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="import-file-input" class="hidden" aria-label="Choose library file">
+
+<script>
+(function() {
+  "use strict";
+
+  var BOOT = { nwtBooks: [], surahs: [], bukBooks: [], musBooks: [] };
+  var LIB_META = null;
+  var COLLECTION_SPECS = [
+    { id: "nwt", aliases: ["nwt"], label: "2013 Revised NWT" },
+    { id: "q_hk", aliases: ["q_hk", "quran_hk"], label: "Quran — Hilali & Khan" },
+    { id: "q_cq", aliases: ["q_cq", "quran_cq"], label: "Quran — The Clear Quran" },
+    { id: "q_si", aliases: ["q_si", "quran_si"], label: "Quran — Sahih International" },
+    { id: "bukhari", aliases: ["bukhari", "hadith_bukhari"], label: "Sahih al-Bukhari" },
+    { id: "muslim", aliases: ["muslim", "hadith_muslim"], label: "Sahih Muslim" }
+  ];
+
+  // Safe storage helpers (never crash in restricted contexts)
+  function lsGet(key, fallback) {
+    try {
+      var v = localStorage.getItem(key);
+      return v === null ? fallback : v;
+    } catch (_) {
+      return fallback;
+    }
+  }
+  function lsSet(key, val) {
+    try {
+      localStorage.setItem(key, val);
+    } catch (_) {}
+  }
+
+  // Performance instrumentation for testing
+  var PERF = {
+    loaded: {},
+    idbLoads: 0,
+    decompressCount: 0,
+    lastSearchMs: 0,
+    lastImportMs: 0,
+    startupMs: 0
+  };
+  window.__rrPerf = PERF;
+
+  // IndexedDB storage (rr-library-v1: stores "meta" and "collections")
+  var IDB_NAME = "rr-library-v1";
+  var IDB_VER = 1;
+  var idbPromise = null;
+
+  function idbOpen() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise(function(resolve, reject) {
+      var req = indexedDB.open(IDB_NAME, IDB_VER);
+      req.onupgradeneeded = function(e) {
+        var db = e.target.result;
+        if (!db.objectStoreNames.contains("meta")) db.createObjectStore("meta");
+        if (!db.objectStoreNames.contains("collections")) db.createObjectStore("collections");
+      };
+      req.onsuccess = function() { resolve(req.result); };
+      req.onerror = function() { idbPromise = null; reject(req.error || new Error("Could not open local storage.")); };
+    });
+    return idbPromise;
+  }
+
+  async function idbGet(storeName, key) {
+    var db = await idbOpen();
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(storeName, "readonly");
+      var req = tx.objectStore(storeName).get(key);
+      req.onsuccess = function() { resolve(req.result); };
+      req.onerror = function() { reject(req.error); };
+    });
+  }
+
+  async function idbPut(storeName, key, val) {
+    var db = await idbOpen();
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(storeName, "readwrite");
+      tx.objectStore(storeName).put(val, key);
+      tx.oncomplete = function() { resolve(); };
+      tx.onerror = function() { reject(tx.error || new Error("Could not save to local storage.")); };
+      tx.onabort = function() { reject(tx.error || new Error("Storage write was canceled.")); };
+    });
+  }
+
+  async function idbClearAll() {
+    var db = await idbOpen();
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction(["meta", "collections"], "readwrite");
+      tx.objectStore("meta").clear();
+      tx.objectStore("collections").clear();
+      tx.oncomplete = function() { resolve(); };
+      tx.onerror = function() { reject(tx.error || new Error("Could not clear local storage.")); };
+    });
+  }
+
+  // Lazy IndexedDB collection cache (loaded on demand)
+  var DS_CACHE = {};
+  var DS_PENDING = {};
+
+  async function loadDataset(id) {
+    if (DS_CACHE[id]) return DS_CACHE[id];
+    if (DS_PENDING[id]) return DS_PENDING[id];
+    DS_PENDING[id] = (async function() {
+      var t0 = performance.now();
+      var obj = await idbGet("collections", id);
+      if (!obj) throw new Error("Collection not found in local library: " + id);
+      DS_CACHE[id] = obj;
+      PERF.idbLoads++;
+      PERF.loaded[id] = Math.round(performance.now() - t0);
+      return obj;
+    })();
+    try {
+      return await DS_PENDING[id];
+    } finally {
+      delete DS_PENDING[id];
+    }
+  }
+
+  function buildBootAndCounts(cols) {
+    var nwtObj = cols.nwt;
+    var qObj = cols.q_hk;
+    var bukObj = cols.bukhari;
+    var musObj = cols.muslim;
+
+    var bukVisCount = {};
+    var bukVisibleTotal = 0;
+    for (var i = 0; i < bukObj.hadiths.length; i++) {
+      var bh = bukObj.hadiths[i];
+      if (bh.status === "merged_placeholder" || !(bh.text || "").trim()) continue;
+      bukVisCount[bh.book] = (bukVisCount[bh.book] || 0) + 1;
+      bukVisibleTotal++;
+    }
+
+    var musVisCount = {};
+    var musVisibleTotal = 0;
+    for (var j = 0; j < musObj.hadiths.length; j++) {
+      var mh = musObj.hadiths[j];
+      if (MUS_HIDDEN_STATUS[mh.status] || !(mh.text || "").trim() || mh.book === null || mh.book === undefined) continue;
+      musVisCount[mh.book] = (musVisCount[mh.book] || 0) + 1;
+      musVisibleTotal++;
+    }
+
+    var nwtChapters = 0;
+    var nwtVerses = 0;
+    for (var b = 0; b < nwtObj.books.length; b++) {
+      var bk = nwtObj.books[b];
+      nwtChapters += bk.chapters.length;
+      for (var c = 0; c < bk.chapters.length; c++) {
+        nwtVerses += bk.chapters[c].verses.length;
+      }
+    }
+
+    function countAyahs(qo) {
+      var total = 0;
+      for (var s = 0; s < qo.surahs.length; s++) total += qo.surahs[s].ayahs.length;
+      return total;
+    }
+
+    var bootIndex = {
+      nwtBooks: nwtObj.books.map(function(bk) { return [bk.n, bk.name, bk.chapters.length]; }),
+      surahs: qObj.surahs.map(function(s) { return [s.n, s.name, s.name_english, s.name_arabic, s.label, s.revelation, s.ayah_count]; }),
+      bukBooks: bukObj.books.map(function(bk) { return [bk.n, bk.name, bukVisCount[bk.n] || 0]; }),
+      musBooks: musObj.books.map(function(bk) { return [bk.n, bk.name, musVisCount[bk.n] || 0]; })
+    };
+
+    var counts = {
+      nwt: { books: nwtObj.books.length, chapters: nwtChapters, verses: nwtVerses },
+      q_hk: { surahs: cols.q_hk.surahs.length, ayahs: countAyahs(cols.q_hk) },
+      q_cq: { surahs: cols.q_cq.surahs.length, ayahs: countAyahs(cols.q_cq) },
+      q_si: { surahs: cols.q_si.surahs.length, ayahs: countAyahs(cols.q_si) },
+      bukhari: { books: bukObj.books.length, hadiths: bukVisibleTotal },
+      muslim: { books: musObj.books.length, hadiths: musVisibleTotal }
+    };
+
+    return { bootIndex: bootIndex, counts: counts };
+  }
+
+  // Constants
+  var QURAN_TRANS = [
+    { id: "q_hk", short: "Hilali & Khan", full: "Quran — Hilali & Khan" },
+    { id: "q_cq", short: "Clear Quran", full: "Quran — The Clear Quran" },
+    { id: "q_si", short: "Sahih Intl", full: "Quran — Sahih International" }
+  ];
+  var MUS_HIDDEN_STATUS = {
+    duplicate_copy: 1,
+    placeholder_empty: 1,
+    introduction_empty: 1,
+    empty_in_source: 1
+  };
+  var TEXT_SIZES = [
+    { key: "s", label: "S", px: "15px" },
+    { key: "m", label: "M", px: "18px" },
+    { key: "l", label: "L", px: "20px" },
+    { key: "xl", label: "XL", px: "22px" },
+    { key: "xx", label: "XXL", px: "24px" }
+  ];
+
+  // App state
+  var state = {
+    stack: [{ view: "home" }],
+    quranTrans: lsGet("rr-qtrans", "q_hk"),
+    textSize: lsGet("rr-textSize", "m"),
+    searchQuery: "",
+    searchScope: "all",
+    searchResults: null,
+    searchShown: 50,
+    nwtFilter: "all",
+    jumpError: ""
+  };
+  if (!QURAN_TRANS.some(function(t) { return t.id === state.quranTrans; })) {
+    state.quranTrans = "q_hk";
+  }
+
+  // DOM helpers
+  var appEl = document.getElementById("app");
+  var titleEl = document.getElementById("top-title");
+  var backBtn = document.getElementById("btn-back");
+  var searchTopBtn = document.getElementById("btn-search-top");
+  var sizeBtn = document.getElementById("btn-size");
+  var sizeModal = document.getElementById("size-modal");
+  var sizeRow = document.getElementById("size-row");
+  var sizeClose = document.getElementById("size-close");
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    if (attrs) {
+      for (var k in attrs) {
+        if (!Object.prototype.hasOwnProperty.call(attrs, k)) continue;
+        var v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === "className") node.className = v;
+        else if (k === "text") node.textContent = v;
+        else if (k.slice(0, 2) === "on" && typeof v === "function") {
+          node.addEventListener(k.slice(2).toLowerCase(), v);
+        } else if (k === "disabled" && v === true) {
+          node.disabled = true;
+        } else {
+          node.setAttribute(k, String(v));
+        }
+      }
+    }
+    if (children !== undefined && children !== null) {
+      if (Array.isArray(children)) {
+        for (var i = 0; i < children.length; i++) {
+          var c = children[i];
+          if (c === null || c === undefined || c === false) continue;
+          node.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+        }
+      } else {
+        node.appendChild(typeof children === "string" ? document.createTextNode(children) : children);
+      }
+    }
+    return node;
+  }
+
+  // Text size controls
+  function applyTextSize(key) {
+    var found = TEXT_SIZES.find(function(x) { return x.key === key; }) || TEXT_SIZES[1];
+    state.textSize = found.key;
+    document.documentElement.style.setProperty("--fs", found.px);
+    lsSet("rr-textSize", found.key);
+    renderSizeButtons();
+    requestAnimationFrame(updateStickyOffset);
+  }
+  function renderSizeButtons() {
+    sizeRow.textContent = "";
+    TEXT_SIZES.forEach(function(sz) {
+      var b = el("button", {
+        type: "button",
+        className: "size-btn" + (state.textSize === sz.key ? " active" : ""),
+        text: sz.label,
+        "data-size": sz.key,
+        onClick: function() { applyTextSize(sz.key); }
+      });
+      sizeRow.appendChild(b);
+    });
+  }
+  sizeBtn.addEventListener("click", function() {
+    renderSizeButtons();
+    sizeModal.classList.remove("hidden");
+  });
+  sizeClose.addEventListener("click", function() {
+    sizeModal.classList.add("hidden");
+  });
+  sizeModal.addEventListener("click", function(e) {
+    if (e.target === sizeModal) sizeModal.classList.add("hidden");
+  });
+
+  // Navigation helpers + browser/Android Back integration.
+  // Every history call is wrapped in try/catch and never changes the URL, so file:// and content:// never throw.
+  var histIds = [0];
+  var nextHistId = 1;
+  var pendingBacks = 0;
+  var histPos = 0;
+  var curHistId = 0;
+  var histPushed = [true];   // per stack entry: was it actually added to browser history?
+  var histBaseOk = true;     // did the initial replaceState succeed?
+  function histState(id) {
+    return { rr: true, id: id, stack: JSON.parse(JSON.stringify(state.stack)) };
+  }
+  function histReplace(id) {
+    try { history.replaceState(histState(id), ""); return true; } catch (_) { return false; }
+  }
+  function histPush(id) {
+    // Only count the entry if pushState really succeeded.
+    try { history.pushState(histState(id), ""); histPos++; return true; } catch (_) { return false; }
+  }
+  try {
+    if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  } catch (_) {}
+  histBaseOk = histReplace(0);
+
+  function currentRoute() {
+    return state.stack[state.stack.length - 1];
+  }
+  function sameRoute(a, b) {
+    try { return JSON.stringify(a) === JSON.stringify(b); } catch (_) { return false; }
+  }
+  function pushRoute(route) {
+    if (state.stack.length > 0 && sameRoute(currentRoute(), route)) {
+      // Same screen again (e.g. Go tapped repeatedly): re-render to re-scroll/re-highlight, no new entry.
+      render();
+      return;
+    }
+    state.stack.push(route);
+    var id = nextHistId++;
+    histIds.push(id);
+    curHistId = id;
+    histPushed.push(histPush(id));
+    render();
+  }
+  function replaceRoute(route) {
+    state.stack[state.stack.length - 1] = route;
+    histReplace(curHistId);
+    render();
+  }
+  function popLocal() {
+    if (state.stack.length > 1) {
+      state.stack.pop();
+      histIds.pop();
+      histPushed.pop();
+      curHistId = histIds[histIds.length - 1];
+      render();
+    }
+  }
+  function goBack() {
+    if (state.stack.length <= 1) return;
+    // If this screen was never added to browser history (restricted content:// etc.),
+    // or an earlier screen in the stack wasn't, step back in the in-app stack only.
+    var allPushed = histBaseOk;
+    for (var k = 1; k < histPushed.length; k++) if (!histPushed[k]) allPushed = false;
+    if (!allPushed) { popLocal(); return; }
+    var before = histPos;
+    pendingBacks++;
+    try { history.back(); } catch (_) { pendingBacks--; popLocal(); return; }
+    // If the browser never fires popstate (blocked history), fall back to the in-app stack.
+    setTimeout(function() {
+      if (pendingBacks > 0 && histPos === before) { pendingBacks--; popLocal(); }
+    }, 400);
+  }
+  window.addEventListener("popstate", function(e) {
+    var st = e.state;
+    if (pendingBacks > 0) pendingBacks--;
+    if (!st || !st.rr || !Array.isArray(st.stack) || !st.stack.length) return;
+    var i = histIds.indexOf(st.id);
+    if (i !== -1) {
+      // Back (or returning to a known entry): trim our stack to that entry
+      histIds = histIds.slice(0, i + 1);
+      histPushed = histPushed.slice(0, i + 1);
+      state.stack = state.stack.slice(0, i + 1);
+      state.stack[i] = st.stack[st.stack.length - 1];
+      histPos = i;
+    } else {
+      // Forward into an entry we stepped back from
+      histIds.push(st.id);
+      histPushed.push(true);
+      state.stack.push(st.stack[st.stack.length - 1]);
+      histPos = histIds.length - 1;
+    }
+    curHistId = st.id;
+    render();
+  });
+  backBtn.addEventListener("click", goBack);
+  searchTopBtn.addEventListener("click", function() {
+    if (currentRoute().view === "search") return;
+    pushRoute({ view: "search" });
+  });
+
+  // =========================================================================
+  // JUMP-TO-REFERENCE PARSER
+  // =========================================================================
+  var NWT_ABBR = (function() {
+    var map = {};
+    function add(bookNum, names) {
+      for (var i = 0; i < names.length; i++) {
+        map[names[i].toLowerCase().replace(/[^a-z0-9]/g, "")] = bookNum;
+      }
+    }
+    add(1, ["genesis","gen","ge","gn"]);
+    add(2, ["exodus","exod","ex","exo"]);
+    add(3, ["leviticus","lev","le","lv"]);
+    add(4, ["numbers","num","nu","nm","nb"]);
+    add(5, ["deuteronomy","deut","deu","dt","de"]);
+    add(6, ["joshua","josh","jos","jsh"]);
+    add(7, ["judges","judg","jdg","jg","jdgs"]);
+    add(8, ["ruth","rth","ru"]);
+    add(9, ["1 samuel","1sam","1sa","1s","i samuel","i sam"]);
+    add(10, ["2 samuel","2sam","2sa","2s","ii samuel","ii sam"]);
+    add(11, ["1 kings","1kings","1ki","1kgs","1k","i kings","i ki"]);
+    add(12, ["2 kings","2kings","2ki","2kgs","2k","ii kings","ii ki"]);
+    add(13, ["1 chronicles","1chron","1chr","1ch","i chronicles","i chr"]);
+    add(14, ["2 chronicles","2chron","2chr","2ch","ii chronicles","ii chr"]);
+    add(15, ["ezra","ezr","ez"]);
+    add(16, ["nehemiah","neh","ne"]);
+    add(17, ["esther","esth","est","es"]);
+    add(18, ["job","jb"]);
+    add(19, ["psalms","psalm","ps","psa","psm","pss"]);
+    add(20, ["proverbs","prov","pro","pr","prv"]);
+    add(21, ["ecclesiastes","eccl","ecc","ec","qoh"]);
+    add(22, ["song of solomon","song of songs","song","sos","ss","cant","canticles"]);
+    add(23, ["isaiah","isa","is"]);
+    add(24, ["jeremiah","jer","je","jr"]);
+    add(25, ["lamentations","lam","la"]);
+    add(26, ["ezekiel","ezek","eze","ezk"]);
+    add(27, ["daniel","dan","da","dn"]);
+    add(28, ["hosea","hos","ho"]);
+    add(29, ["joel","joe","jl"]);
+    add(30, ["amos","amo","am"]);
+    add(31, ["obadiah","obad","ob","oba"]);
+    add(32, ["jonah","jon","jnh"]);
+    add(33, ["micah","mic","mc"]);
+    add(34, ["nahum","nah","na"]);
+    add(35, ["habakkuk","hab","hb"]);
+    add(36, ["zephaniah","zeph","zep","zp"]);
+    add(37, ["haggai","hag","hg"]);
+    add(38, ["zechariah","zech","zec","zc"]);
+    add(39, ["malachi","mal","ml"]);
+    add(40, ["matthew","matt","mat","mt"]);
+    add(41, ["mark","mrk","mk","mr"]);
+    add(42, ["luke","luk","lk","lu"]);
+    add(43, ["john","joh","jn","jhn"]);
+    add(44, ["acts","act","ac"]);
+    add(45, ["romans","rom","ro","rm"]);
+    add(46, ["1 corinthians","1cor","1co","i corinthians","i cor"]);
+    add(47, ["2 corinthians","2cor","2co","ii corinthians","ii cor"]);
+    add(48, ["galatians","gal","ga"]);
+    add(49, ["ephesians","eph","ep"]);
+    add(50, ["philippians","phil","php","pp"]);
+    add(51, ["colossians","col","co"]);
+    add(52, ["1 thessalonians","1thess","1thes","1th","i thessalonians","i thess"]);
+    add(53, ["2 thessalonians","2thess","2thes","2th","ii thessalonians","ii thess"]);
+    add(54, ["1 timothy","1tim","1ti","i timothy","i tim"]);
+    add(55, ["2 timothy","2tim","2ti","ii timothy","ii tim"]);
+    add(56, ["titus","tit","ti"]);
+    add(57, ["philemon","phlm","phm","pm"]);
+    add(58, ["hebrews","heb","he"]);
+    add(59, ["james","jas","jam","jm"]);
+    add(60, ["1 peter","1pet","1pe","1pt","1p","i peter","i pet"]);
+    add(61, ["2 peter","2pet","2pe","2pt","2p","ii peter","ii pet"]);
+    add(62, ["1 john","1john","1jn","1jo","1j","i john","i jn"]);
+    add(63, ["2 john","2john","2jn","2jo","2j","ii john","ii jn"]);
+    add(64, ["3 john","3john","3jn","3jo","3j","iii john","iii jn"]);
+    add(65, ["jude","jud","jd"]);
+    add(66, ["revelation","revelations","rev","re","rv"]);
+    return map;
+  })();
+
+  function normSurahName(s) {
+    return s.toLowerCase()
+      .replace(/^(al|an|as|at|ar|ash|az|ad|ath|adh|the)[\s\-]+/i, "")
+      .replace(/[^a-z0-9]/g, "");
+  }
+
+  var SURAH_NAME_MAP = {};
+  function rebuildSurahNameMap() {
+    var map = {};
+    var surahs = (BOOT && BOOT.surahs) ? BOOT.surahs : [];
+    for (var i = 0; i < surahs.length; i++) {
+      var s = surahs[i];
+      map[normSurahName(s[1])] = s[0];
+      map[s[1].toLowerCase().replace(/[^a-z0-9]/g, "")] = s[0];
+      map[normSurahName(s[2])] = s[0];
+      map[s[2].toLowerCase().replace(/[^a-z0-9]/g, "")] = s[0];
+    }
+    map["nisa"] = 4; map["alnisa"] = 4; map["annisa"] = 4;
+    map["fatiha"] = 1; map["fatihah"] = 1;
+    map["baqara"] = 2; map["baqarah"] = 2;
+    map["imran"] = 3; map["alimran"] = 3;
+    map["maidah"] = 5; map["maida"] = 5;
+    map["tawba"] = 9; map["tawbah"] = 9; map["taubah"] = 9;
+    map["ikhlas"] = 112;
+    SURAH_NAME_MAP = map;
+  }
+
+  function findNwtBookMeta(bookNum) {
+    return BOOT.nwtBooks[bookNum - 1] || null;
+  }
+  function findSurahMeta(surahNum) {
+    return BOOT.surahs[surahNum - 1] || null;
+  }
+
+  function matchHadithNumber(target, nVal) {
+    if (!nVal) return false;
+    var t = target.toLowerCase().replace(/\s+/g, "");
+    var raw = String(nVal).toLowerCase().trim();
+    if (raw.replace(/\s+/g, "") === t) return true;
+    var parts = raw.split(/[,\/]+/);
+    for (var i = 0; i < parts.length; i++) {
+      var p = parts[i].trim();
+      if (p === t) return true;
+      var m = p.match(/^(\d+)([a-z])-([a-z])$/);
+      if (m) {
+        var tm = t.match(/^(\d+)([a-z])$/);
+        if (tm && tm[1] === m[1] && tm[2] >= m[2] && tm[2] <= m[3]) return true;
+      }
+      var nm = p.match(/^(\d+)-(\d+)$/);
+      if (nm && /^\d+$/.test(t)) {
+        var tv = parseInt(t, 10);
+        if (tv >= parseInt(nm[1], 10) && tv <= parseInt(nm[2], 10)) return true;
+      }
+      if (i > 0 && /^[a-z]$/.test(p)) {
+        var prevDigits = parts[0].trim().match(/^(\d+)/);
+        if (prevDigits && (prevDigits[1] + p) === t) return true;
+      }
+    }
+    return false;
+  }
+
+  async function executeJump(rawInput) {
+    var q = (rawInput || "").trim().replace(/\s+/g, " ");
+    if (!q) return { error: "Type a reference, such as Matt 25:25, 4:34, Bukhari 5134, or Muslim 8a." };
+
+    // 1. Hadith: Bukhari or Muslim
+    var hadithMatch = q.match(/^(?:sahih\s+)?(?:al[\-\s]?)?(bukhari|buk|muslim|mus)\.?\s+(.+)$/i);
+    if (hadithMatch) {
+      var col = hadithMatch[1].toLowerCase().startsWith("b") ? "bukhari" : "muslim";
+      var rest = hadithMatch[2].trim();
+      var ds = await loadDataset(col);
+
+      var inBookM = rest.match(/^book\s+(\d+)[\s,]+(?:hadith\s+)?(\d+[a-z]?)$/i);
+      if (inBookM) {
+        var bNum = parseInt(inBookM[1], 10);
+        var hLabel = "Book " + bNum + ", Hadith " + inBookM[2];
+        var foundIB = ds.hadiths.find(function(h) {
+          if (col === "muslim" && MUS_HIDDEN_STATUS[h.status]) return false;
+          if (col === "bukhari" && h.status === "merged_placeholder") return false;
+          return h.in_book && h.in_book.toLowerCase() === hLabel.toLowerCase();
+        });
+        if (foundIB) {
+          return {
+            route: { view: "hadith_book", col: col, book: foundIB.book, highlightId: foundIB.id }
+          };
+        }
+        return { error: "Could not find " + (col === "bukhari" ? "Sahih al-Bukhari " : "Sahih Muslim ") + hLabel + "." };
+      }
+
+      var numStr = rest.replace(/^(?:hadith|no\.?|#)\s*/i, "").trim();
+      if (!numStr) return { error: "Enter a hadith number after " + hadithMatch[1] + "." };
+
+      var visMatch = ds.hadiths.find(function(h) {
+        if (col === "muslim" && MUS_HIDDEN_STATUS[h.status]) return false;
+        if (col === "bukhari" && h.status === "merged_placeholder") return false;
+        return matchHadithNumber(numStr, h.n);
+      });
+      if (!visMatch && col === "muslim" && /^\d+$/.test(numStr)) {
+        visMatch = ds.hadiths.find(function(h) {
+          if (MUS_HIDDEN_STATUS[h.status]) return false;
+          return matchHadithNumber(numStr + "a", h.n);
+        });
+      }
+      if (visMatch) {
+        return {
+          route: { view: "hadith_book", col: col, book: visMatch.book, highlightId: visMatch.id }
+        };
+      }
+
+      if (col === "bukhari") {
+        var mp = ds.hadiths.find(function(h) {
+          return h.status === "merged_placeholder" && matchHadithNumber(numStr, h.n);
+        });
+        if (mp) {
+          var targetRange = ds.hadiths.find(function(h) {
+            return h.status === "merged_range_text" && h.sunnah_ref === mp.sunnah_ref;
+          });
+          if (targetRange) {
+            return {
+              route: {
+                view: "hadith_book",
+                col: "bukhari",
+                book: targetRange.book,
+                highlightId: targetRange.id,
+                notice: (mp.ref || ("Sahih al-Bukhari " + numStr)) + " is merged into " + mp.sunnah_ref + "."
+              }
+            };
+          }
+        }
+        return { error: "Sahih al-Bukhari " + numStr + " was not found." };
+      } else {
+        var dup = ds.hadiths.find(function(h) {
+          return h.status === "duplicate_copy" && matchHadithNumber(numStr, h.n);
+        });
+        if (dup && dup.duplicate_of) {
+          var canon = ds.hadiths.find(function(h) { return h.id === dup.duplicate_of; });
+          if (canon) {
+            return {
+              route: { view: "hadith_book", col: "muslim", book: canon.book, highlightId: canon.id }
+            };
+          }
+        }
+        var eis = ds.hadiths.find(function(h) {
+          return h.status === "empty_in_source" && matchHadithNumber(numStr, h.n);
+        });
+        if (eis) {
+          return {
+            error: (eis.ref || ("Sahih Muslim " + numStr)) + " (" + (eis.in_book || "book entry") + ") has no English text in this offline dataset."
+          };
+        }
+        return { error: "Sahih Muslim " + numStr + " was not found." };
+      }
+    }
+
+    // 2. Quran numeric: "4:34", "4 34", "Surah 4:34", "Surah 4 34", "Q 4:34", "Quran 4:34", "Surah 4"
+    var qNumMatch = q.match(/^(?:(?:surah|sura|quran|qur'an|q)\.?\s*)?(\d+)(?:[\s:]+(\d+))?$/i);
+    if (qNumMatch) {
+      var sNum = parseInt(qNumMatch[1], 10);
+      var aNum = qNumMatch[2] ? parseInt(qNumMatch[2], 10) : null;
+      var hasPrefix = /^(?:surah|sura|quran|qur'an|q)/i.test(q);
+      if (aNum === null && !hasPrefix) {
+        return { error: "Could not understand \"" + q + "\". Try a full reference like Matt 25:25, 4:34, Surah 1, Bukhari 5134, or Muslim 8a." };
+      }
+      var sMeta = findSurahMeta(sNum);
+      if (!sMeta) {
+        return { error: "Surah " + sNum + " does not exist (the Quran has 114 surahs)." };
+      }
+      if (aNum !== null && (aNum < 1 || aNum > sMeta[6])) {
+        return { error: "Surah " + sNum + " (" + sMeta[1] + ") has " + sMeta[6] + " verses (you entered " + aNum + ")." };
+      }
+      return {
+        route: { view: "quran_surah", surah: sNum, trans: state.quranTrans, highlightAyah: aNum }
+      };
+    }
+
+    // 3. Quran by Surah name: "Al-Nisa 34", "An-Nisa 4:34", "Al-Baqarah 255", "Surah Al-Fatihah 1"
+    var qNameTry = q.replace(/^(?:surah|sura|quran|qur'an|q)\.?\s+/i, "");
+    var qNameM = qNameTry.match(/^([a-zA-Z'\-\s]+?)(?:\s+(\d+)(?:[\s:]+(\d+))?)?$/);
+    if (qNameM) {
+      var rawName = qNameM[1].trim();
+      var sFound = SURAH_NAME_MAP[normSurahName(rawName)] || SURAH_NAME_MAP[rawName.toLowerCase().replace(/[^a-z0-9]/g, "")];
+      if (sFound) {
+        var sm = findSurahMeta(sFound);
+        var n1 = qNameM[2] ? parseInt(qNameM[2], 10) : null;
+        var n2 = qNameM[3] ? parseInt(qNameM[3], 10) : null;
+        var targetAyah = null;
+        if (n1 !== null && n2 !== null) {
+          targetAyah = n2;
+        } else if (n1 !== null) {
+          targetAyah = n1;
+        }
+        if (targetAyah !== null && (targetAyah < 1 || targetAyah > sm[6])) {
+          return { error: "Surah " + sFound + " (" + sm[1] + ") has " + sm[6] + " verses (you entered " + targetAyah + ")." };
+        }
+        return {
+          route: { view: "quran_surah", surah: sFound, trans: state.quranTrans, highlightAyah: targetAyah }
+        };
+      }
+    }
+
+    // 4. Bible / NWT: "Matthew 25:25", "Matt 25 25", "Mt 25:25", "1 Cor 13:4", "1Cor 13 4", "Gen 1", "Jude 4"
+    var bMatch = q.match(/^([1-3]?\s*[a-zA-Z][a-zA-Z\s\.]*?)\s+(\d+)(?:[\s:\.]+(\d+))?$/);
+    if (bMatch) {
+      var bKey = bMatch[1].toLowerCase().replace(/[^a-z0-9]/g, "");
+      var bNumNwt = NWT_ABBR[bKey];
+      if (bNumNwt) {
+        var bm = findNwtBookMeta(bNumNwt);
+        var chap = parseInt(bMatch[2], 10);
+        var verse = bMatch[3] ? parseInt(bMatch[3], 10) : null;
+        if (bm[2] === 1 && verse === null && chap > 1) {
+          verse = chap;
+          chap = 1;
+        }
+        if (chap < 1 || chap > bm[2]) {
+          return { error: bm[1] + " has " + bm[2] + " chapter" + (bm[2] === 1 ? "" : "s") + " (you entered " + chap + ")." };
+        }
+        if (verse !== null) {
+          var nwt = await loadDataset("nwt");
+          var chObj = nwt.books[bNumNwt - 1].chapters[chap - 1];
+          var hasVerse = chObj.verses.some(function(v) { return v[0] === verse; });
+          if (!hasVerse) {
+            var firstV = chObj.verses[0][0];
+            var lastV = chObj.verses[chObj.verses.length - 1][0];
+            if (verse < firstV) {
+              return { error: "Verse " + verse + " is not in " + bm[1] + " " + chap + " in the 2013 NWT (" + bm[1] + " " + chap + " starts at verse " + firstV + ")." };
+            }
+            return { error: "Verse " + verse + " is not in " + bm[1] + " " + chap + " in the 2013 NWT (" + bm[1] + " " + chap + " ends at verse " + lastV + ")." };
+          }
+        }
+        return {
+          route: { view: "nwt_chapter", book: bNumNwt, chapter: chap, highlightVerse: verse }
+        };
+      }
+    }
+
+    return { error: "Could not find \"" + q + "\". Try examples like Matt 25:25, Gen 1, 4:34, Al-Nisa 34, Bukhari 5134, or Muslim 8a." };
+  }
+
+  // =========================================================================
+  // KEYWORD SEARCH
+  // =========================================================================
+  var SEARCH_SCOPES = [
+    { id: "all", label: "All Texts (JW + Islam)", datasets: ["nwt", "q_hk", "q_cq", "q_si", "bukhari", "muslim"] },
+    { id: "jw", label: "Jehovah's Witnesses (2013 NWT)", datasets: ["nwt"] },
+    { id: "islam", label: "Islam (Quran + Hadiths)", datasets: ["q_hk", "q_cq", "q_si", "bukhari", "muslim"] },
+    { id: "nwt", label: "2013 Revised NWT", datasets: ["nwt"] },
+    { id: "q_hk", label: "Quran — Hilali & Khan", datasets: ["q_hk"] },
+    { id: "q_cq", label: "Quran — The Clear Quran", datasets: ["q_cq"] },
+    { id: "q_si", label: "Quran — Sahih International", datasets: ["q_si"] },
+    { id: "bukhari", label: "Sahih al-Bukhari", datasets: ["bukhari"] },
+    { id: "muslim", label: "Sahih Muslim", datasets: ["muslim"] }
+  ];
+
+  function parseQueryTerms(raw) {
+    var s = raw.trim();
+    if (!s) return [];
+    if (s.length >= 2 && s[0] === '"' && s[s.length - 1] === '"') {
+      var phrase = s.slice(1, -1).trim().toLowerCase();
+      return phrase ? [phrase] : [];
+    }
+    return s.toLowerCase().split(/\s+/).filter(Boolean);
+  }
+
+  function textMatches(lowerText, terms) {
+    for (var i = 0; i < terms.length; i++) {
+      if (lowerText.indexOf(terms[i]) === -1) return false;
+    }
+    return true;
+  }
+
+  function escRegex(str) {
+    return str.replace(/[.*+?^$|()[\]\\{}]/g, "\\$&");
+  }
+
+  function makeSnippetNodes(text, terms) {
+    var lower = text.toLowerCase();
+    var firstIdx = -1;
+    for (var i = 0; i < terms.length; i++) {
+      var idx = lower.indexOf(terms[i]);
+      if (idx !== -1 && (firstIdx === -1 || idx < firstIdx)) firstIdx = idx;
+    }
+    var start = Math.max(0, firstIdx - 60);
+    var end = Math.min(text.length, start + 220);
+    var slice = (start > 0 ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : "");
+
+    var frag = document.createDocumentFragment();
+    var escTerms = terms.map(escRegex);
+    var re = new RegExp("(" + escTerms.join("|") + ")", "gi");
+    var parts = slice.split(re);
+    for (var j = 0; j < parts.length; j++) {
+      if (!parts[j]) continue;
+      if (j % 2 === 1) {
+        frag.appendChild(el("mark", { text: parts[j] }));
+      } else {
+        frag.appendChild(document.createTextNode(parts[j]));
+      }
+    }
+    return frag;
+  }
+
+  async function runSearch(query, scopeId) {
+    var t0 = performance.now();
+    var terms = parseQueryTerms(query);
+    if (!terms.length) return { results: [], terms: [], elapsedMs: 0 };
+    var scope = SEARCH_SCOPES.find(function(s) { return s.id === scopeId; }) || SEARCH_SCOPES[0];
+    var results = [];
+
+    for (var di = 0; di < scope.datasets.length; di++) {
+      var dsId = scope.datasets[di];
+      var ds = await loadDataset(dsId);
+      if (dsId === "nwt") {
+        for (var bi = 0; bi < ds.books.length; bi++) {
+          var bk = ds.books[bi];
+          for (var ci = 0; ci < bk.chapters.length; ci++) {
+            var ch = bk.chapters[ci];
+            for (var vi = 0; vi < ch.verses.length; vi++) {
+              var v = ch.verses[vi];
+              if (!v[1] || v[1] === "——") continue;
+              if (textMatches(v[1].toLowerCase(), terms)) {
+                results.push({
+                  ref: bk.name + " " + ch.c + ":" + v[0],
+                  col: "2013 NWT",
+                  text: v[1],
+                  route: { view: "nwt_chapter", book: bk.n, chapter: ch.c, highlightVerse: v[0] }
+                });
+              }
+            }
+          }
+        }
+      } else if (dsId === "q_hk" || dsId === "q_cq" || dsId === "q_si") {
+        var tLabel = QURAN_TRANS.find(function(t) { return t.id === dsId; }).full;
+        for (var si = 0; si < ds.surahs.length; si++) {
+          var su = ds.surahs[si];
+          for (var ai = 0; ai < su.ayahs.length; ai++) {
+            var ay = su.ayahs[ai];
+            if (textMatches(ay[1].toLowerCase(), terms)) {
+              results.push({
+                ref: "Surah " + su.n + ":" + ay[0] + " (" + su.name + ")",
+                col: tLabel,
+                text: ay[1],
+                route: { view: "quran_surah", surah: su.n, trans: dsId, highlightAyah: ay[0] }
+              });
+            }
+          }
+        }
+      } else if (dsId === "bukhari" || dsId === "muslim") {
+        var cLabel = dsId === "bukhari" ? "Sahih al-Bukhari" : "Sahih Muslim";
+        for (var hi = 0; hi < ds.hadiths.length; hi++) {
+          var h = ds.hadiths[hi];
+          if (!h.text || !h.text.trim()) continue;
+          if (dsId === "bukhari" && h.status === "merged_placeholder") continue;
+          if (dsId === "muslim" && MUS_HIDDEN_STATUS[h.status]) continue;
+          if (textMatches(h.text.toLowerCase(), terms)) {
+            var hRef = h.ref || (cLabel + " " + h.n);
+            results.push({
+              ref: hRef + (h.in_book ? " · " + h.in_book : ""),
+              col: cLabel,
+              text: h.text,
+              route: { view: "hadith_book", col: dsId, book: h.book, highlightId: h.id }
+            });
+          }
+        }
+      }
+    }
+    var elapsed = Math.round(performance.now() - t0);
+    PERF.lastSearchMs = elapsed;
+    return { results: results, terms: terms, elapsedMs: elapsed };
+  }
+
+  // =========================================================================
+  // VIEWS
+  // =========================================================================
+  function stickyBottom() {
+    var header = document.querySelector("header.top");
+    var bottom = header ? header.getBoundingClientRect().bottom : 0;
+    var bar = appEl.querySelector(".trans-bar");
+    if (bar) bottom = Math.max(bottom, bar.getBoundingClientRect().bottom);
+    return bottom;
+  }
+  function updateStickyOffset() {
+    var header = document.querySelector("header.top");
+    var hh = header ? header.offsetHeight : 58;
+    var root = document.documentElement.style;
+    root.setProperty("--header-h", hh + "px");
+    var bar = appEl.querySelector(".trans-bar");
+    var off = hh + (bar ? bar.offsetHeight : 0) + 10;
+    root.setProperty("--sticky-offset", off + "px");
+    return off;
+  }
+  window.addEventListener("resize", function() { updateStickyOffset(); });
+
+  function scrollToHighlight(selector, keepPreceding) {
+    requestAnimationFrame(function() {
+      var target = document.querySelector(selector);
+      if (!target) return;
+      var anchor = target;
+      if (keepPreceding) {
+        var prev = target.previousElementSibling;
+        while (prev && (prev.classList.contains("superscription") || prev.classList.contains("sec-heading"))) {
+          anchor = prev;
+          prev = prev.previousElementSibling;
+        }
+      }
+      updateStickyOffset();
+      requestAnimationFrame(function() {
+        var y = anchor.getBoundingClientRect().top + window.scrollY - stickyBottom() - 10;
+        window.scrollTo(0, Math.max(0, Math.round(y)));
+      });
+    });
+  }
+
+  function renderHome() {
+    titleEl.textContent = "Reference Reader";
+    backBtn.classList.add("hidden");
+    appEl.textContent = "";
+
+    var jumpInput = el("input", {
+      type: "text",
+      id: "jump-input",
+      className: "jump-input",
+      placeholder: "Matt 25:25, 4:34, Bukhari 5134, Muslim 8a",
+      "aria-label": "Jump to reference",
+      autocomplete: "off",
+      autocapitalize: "off",
+      spellcheck: "false"
+    });
+    var errBox = el("div", { id: "jump-err" });
+    if (state.jumpError) {
+      errBox.appendChild(el("div", { className: "err-msg", text: state.jumpError }));
+    }
+
+    var jumpForm = el("form", {
+      className: "jump-form",
+      onSubmit: async function(e) {
+        e.preventDefault();
+        if (jumpForm.getAttribute("data-busy") === "1") return;
+        jumpForm.setAttribute("data-busy", "1");
+        try {
+        state.jumpError = "";
+        errBox.textContent = "";
+        var res = await executeJump(jumpInput.value);
+        if (res.error) {
+          state.jumpError = res.error;
+          errBox.appendChild(el("div", { className: "err-msg", text: res.error }));
+        } else if (res.route) {
+          pushRoute(res.route);
+        }
+        } finally {
+          jumpForm.removeAttribute("data-busy");
+        }
+      }
+    }, [
+      jumpInput,
+      el("button", { type: "submit", id: "jump-go", className: "btn-go", text: "Go" })
+    ]);
+
+    appEl.appendChild(el("div", { className: "card" }, [
+      el("div", { className: "sec-title", text: "Jump to Reference" }),
+      jumpForm,
+      el("p", { className: "hint", text: "Works with Bible (Matt 25:25, Matt 25 25, Gen 1), Quran (4:34, Al-Nisa 34), and Hadiths (Bukhari 5134, Muslim 8a)." }),
+      errBox
+    ]));
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Browse by Religion" }));
+    var relList = el("div", { className: "list" }, [
+      el("button", {
+        type: "button",
+        id: "btn-rel-jw",
+        className: "row-btn religion-card",
+        onClick: function() { pushRoute({ view: "nwt_books" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Jehovah's Witnesses" }),
+          el("div", { className: "rb-sub", text: "2013 Revised New World Translation · 66 books" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-rel-islam",
+        className: "row-btn religion-card islam",
+        onClick: function() { pushRoute({ view: "islam_hub" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Islam" }),
+          el("div", { className: "rb-sub", text: "Quran (3 translations) · Sahih al-Bukhari · Sahih Muslim" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ])
+    ]);
+    appEl.appendChild(relList);
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Search" }));
+    appEl.appendChild(el("button", {
+      type: "button",
+      id: "btn-open-search",
+      className: "row-btn",
+      onClick: function() { pushRoute({ view: "search" }); }
+    }, [
+      el("div", { className: "rb-main" }, [
+        el("div", { className: "rb-title", text: "🔎 Keyword Search" }),
+        el("div", { className: "rb-sub", text: "Search offline by religion or collection" })
+      ]),
+      el("span", { className: "rb-chev", text: "›" })
+    ]));
+
+    appEl.appendChild(el("div", { className: "home-foot-wrap" }, [
+      el("button", {
+        type: "button",
+        id: "btn-open-library",
+        className: "btn-subtle",
+        text: "⚙ Library & Storage",
+        onClick: function() { pushRoute({ view: "library" }); }
+      }),
+      el("p", {
+        className: "foot-note",
+        text: "Private offline reference reader · Zero internet required · All texts stay on your device"
+      })
+    ]));
+  }
+
+  function renderNwtBooks() {
+    titleEl.textContent = "2013 Revised NWT";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var filterTerm = "";
+    var listEl = el("div", { className: "list" });
+
+    function drawList() {
+      listEl.textContent = "";
+      var ft = filterTerm.toLowerCase();
+      for (var i = 0; i < BOOT.nwtBooks.length; i++) {
+        var b = BOOT.nwtBooks[i];
+        if (state.nwtFilter === "ot" && b[0] > 39) continue;
+        if (state.nwtFilter === "nt" && b[0] < 40) continue;
+        if (ft && b[1].toLowerCase().indexOf(ft) === -1) continue;
+        (function(book) {
+          listEl.appendChild(el("button", {
+            type: "button",
+            className: "row-btn",
+            onClick: function() {
+              if (book[2] === 1) {
+                pushRoute({ view: "nwt_chapter", book: book[0], chapter: 1 });
+              } else {
+                pushRoute({ view: "nwt_chapters", book: book[0] });
+              }
+            }
+          }, [
+            el("div", { className: "rb-main" }, [
+              el("div", { className: "rb-title", text: book[1] }),
+              el("div", { className: "rb-sub", text: book[2] + (book[2] === 1 ? " chapter" : " chapters") })
+            ]),
+            el("span", { className: "rb-chev", text: "›" })
+          ]));
+        })(b);
+      }
+    }
+
+    var pills = el("div", { className: "pills" }, [
+      { id: "all", label: "All (66)" },
+      { id: "ot", label: "Old Test. (39)" },
+      { id: "nt", label: "New Test. (27)" }
+    ].map(function(p) {
+      return el("button", {
+        type: "button",
+        className: "pill" + (state.nwtFilter === p.id ? " active" : ""),
+        text: p.label,
+        onClick: function() {
+          state.nwtFilter = p.id;
+          renderNwtBooks();
+        }
+      });
+    }));
+
+    var fInput = el("input", {
+      type: "search",
+      className: "filter-input",
+      placeholder: "Filter books…",
+      "aria-label": "Filter NWT books",
+      onInput: function(e) {
+        filterTerm = e.target.value;
+        drawList();
+      }
+    });
+
+    appEl.appendChild(pills);
+    appEl.appendChild(fInput);
+    appEl.appendChild(listEl);
+    drawList();
+  }
+
+  function renderNwtChapters(route) {
+    var bm = findNwtBookMeta(route.book);
+    titleEl.textContent = bm[1] + " (NWT)";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Choose a chapter (" + bm[2] + ")" }));
+    var grid = el("div", { className: "chap-grid" });
+    for (var c = 1; c <= bm[2]; c++) {
+      (function(chNum) {
+        grid.appendChild(el("button", {
+          type: "button",
+          className: "chap-btn",
+          text: String(chNum),
+          onClick: function() {
+            pushRoute({ view: "nwt_chapter", book: route.book, chapter: chNum });
+          }
+        }));
+      })(c);
+    }
+    appEl.appendChild(grid);
+  }
+
+  async function renderNwtChapter(route) {
+    var bm = findNwtBookMeta(route.book);
+    titleEl.textContent = bm[1] + " " + route.chapter + " (NWT)";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening " + bm[1] + " " + route.chapter + "…" }));
+
+    var nwt = await loadDataset("nwt");
+    if (currentRoute() !== route) return;
+
+    var ch = nwt.books[route.book - 1].chapters[route.chapter - 1];
+    appEl.textContent = "";
+
+    function makeNavBar() {
+      var prevDis = route.chapter <= 1 && route.book <= 1;
+      var nextDis = route.chapter >= bm[2] && route.book >= 66;
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "← Prev",
+          disabled: prevDis,
+          onClick: function() {
+            if (route.chapter > 1) {
+              replaceRoute({ view: "nwt_chapter", book: route.book, chapter: route.chapter - 1 });
+            } else if (route.book > 1) {
+              var prevBook = findNwtBookMeta(route.book - 1);
+              replaceRoute({ view: "nwt_chapter", book: prevBook[0], chapter: prevBook[2] });
+            }
+            window.scrollTo(0, 0);
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Chapters",
+          onClick: function() { pushRoute({ view: "nwt_chapters", book: route.book }); }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Next →",
+          disabled: nextDis,
+          onClick: function() {
+            if (route.chapter < bm[2]) {
+              replaceRoute({ view: "nwt_chapter", book: route.book, chapter: route.chapter + 1 });
+            } else if (route.book < 66) {
+              replaceRoute({ view: "nwt_chapter", book: route.book + 1, chapter: 1 });
+            }
+            window.scrollTo(0, 0);
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeNavBar());
+
+    if (ch.superscription) {
+      appEl.appendChild(el("div", { className: "superscription", "data-role": "superscription", text: ch.superscription }));
+    }
+
+    var secMap = {};
+    if (ch.sections && ch.sections.length) {
+      for (var si = 0; si < ch.sections.length; si++) {
+        var sec = ch.sections[si];
+        if (!secMap[sec.before_verse]) secMap[sec.before_verse] = [];
+        secMap[sec.before_verse].push(sec.label);
+      }
+    }
+    var omittedSet = {};
+    if (ch.omitted_verses) {
+      for (var oi = 0; oi < ch.omitted_verses.length; oi++) omittedSet[ch.omitted_verses[oi]] = true;
+    }
+
+    var frag = document.createDocumentFragment();
+    for (var vi = 0; vi < ch.verses.length; vi++) {
+      var vNum = ch.verses[vi][0];
+      var vTxt = ch.verses[vi][1];
+
+      if (secMap[vNum]) {
+        for (var sj = 0; sj < secMap[vNum].length; sj++) {
+          frag.appendChild(el("div", { className: "sec-heading", "data-role": "section", text: secMap[vNum][sj] }));
+        }
+      }
+
+      var isHl = route.highlightVerse === vNum;
+      var isOmitted = omittedSet[vNum] || vTxt === "——";
+      var bodyNodes = [el("span", { className: "v-num", text: String(vNum) })];
+      if (isOmitted) {
+        bodyNodes.push(el("span", { className: "v-omitted", text: "——" }));
+        bodyNodes.push(el("span", { className: "v-omitted-note", text: "(omitted in 2013 NWT)" }));
+      } else {
+        bodyNodes.push(el("span", { className: "v-text", text: vTxt }));
+      }
+
+      frag.appendChild(el("article", {
+        className: "verse-card" + (isHl ? " hl" : ""),
+        "data-verse": vNum
+      }, bodyNodes));
+    }
+    appEl.appendChild(frag);
+    appEl.appendChild(makeNavBar());
+
+    if (route.highlightVerse) {
+      scrollToHighlight('[data-verse="' + route.highlightVerse + '"]', true);
+    }
+  }
+
+  function renderIslamHub() {
+    titleEl.textContent = "Islam";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Quran (114 Surahs)" }));
+    var qList = el("div", { className: "list" }, [
+      el("button", {
+        type: "button",
+        id: "btn-q-hk",
+        className: "row-btn",
+        onClick: function() {
+          state.quranTrans = "q_hk";
+          lsSet("rr-qtrans", "q_hk");
+          pushRoute({ view: "quran_surahs", trans: "q_hk" });
+        }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Hilali & Khan (The Noble Quran)" }),
+          el("div", { className: "rb-sub", text: "Conservative / traditionalist standard" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-q-cq",
+        className: "row-btn",
+        onClick: function() {
+          state.quranTrans = "q_cq";
+          lsSet("rr-qtrans", "q_cq");
+          pushRoute({ view: "quran_surahs", trans: "q_cq" });
+        }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "The Clear Quran (Mustafa Khattab)" }),
+          el("div", { className: "rb-sub", text: "Modern readable English" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-q-si",
+        className: "row-btn",
+        onClick: function() {
+          state.quranTrans = "q_si";
+          lsSet("rr-qtrans", "q_si");
+          pushRoute({ view: "quran_surahs", trans: "q_si" });
+        }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Sahih International" }),
+          el("div", { className: "rb-sub", text: "Mainstream online standard" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ])
+    ]);
+    appEl.appendChild(qList);
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Hadith Collections" }));
+    var hList = el("div", { className: "list" }, [
+      el("button", {
+        type: "button",
+        id: "btn-hadith-bukhari",
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "hadith_books", col: "bukhari" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Sahih al-Bukhari" }),
+          el("div", { className: "rb-sub", text: "Muhsin Khan · 97 books" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-hadith-muslim",
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "hadith_books", col: "muslim" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Sahih Muslim" }),
+          el("div", { className: "rb-sub", text: "Abdul Hamid Siddiqui · 57 books (incl. Introduction)" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ])
+    ]);
+    appEl.appendChild(hList);
+  }
+
+  function renderQuranSurahs(route) {
+    var transMeta = QURAN_TRANS.find(function(t) { return t.id === route.trans; }) || QURAN_TRANS[0];
+    titleEl.textContent = "Quran (" + transMeta.short + ")";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var filterTerm = "";
+    var listEl = el("div", { className: "list" });
+
+    function drawSurahs() {
+      listEl.textContent = "";
+      var ft = filterTerm.toLowerCase();
+      for (var i = 0; i < BOOT.surahs.length; i++) {
+        var s = BOOT.surahs[i];
+        if (ft && s[4].toLowerCase().indexOf(ft) === -1 && String(s[0]) !== ft) continue;
+        (function(su) {
+          listEl.appendChild(el("button", {
+            type: "button",
+            className: "row-btn",
+            onClick: function() {
+              pushRoute({ view: "quran_surah", surah: su[0], trans: route.trans });
+            }
+          }, [
+            el("div", { className: "rb-main" }, [
+              el("div", { className: "rb-title", text: su[4] }),
+              el("div", { className: "rb-sub", text: su[6] + " verses · " + su[5] + " · " + su[3] })
+            ]),
+            el("span", { className: "rb-chev", text: "›" })
+          ]));
+        })(s);
+      }
+    }
+
+    var fInput = el("input", {
+      type: "search",
+      className: "filter-input",
+      placeholder: "Filter surahs by number or name…",
+      "aria-label": "Filter surahs",
+      onInput: function(e) {
+        filterTerm = e.target.value;
+        drawSurahs();
+      }
+    });
+
+    appEl.appendChild(fInput);
+    appEl.appendChild(listEl);
+    drawSurahs();
+  }
+
+  function findTopVisibleAyah() {
+    var cards = appEl.querySelectorAll("[data-ayah]");
+    var best = null;
+    for (var i = 0; i < cards.length; i++) {
+      var rect = cards[i].getBoundingClientRect();
+      if (rect.bottom >= 120) {
+        best = parseInt(cards[i].getAttribute("data-ayah"), 10);
+        break;
+      }
+    }
+    return best;
+  }
+
+  async function renderQuranSurah(route) {
+    var sm = findSurahMeta(route.surah);
+    titleEl.textContent = sm[4];
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening " + sm[4] + "…" }));
+
+    var ds = await loadDataset(route.trans);
+    if (currentRoute() !== route) return;
+
+    var su = ds.surahs[route.surah - 1];
+    appEl.textContent = "";
+
+    var transBar = el("div", { className: "trans-bar", id: "quran-trans-bar" }, [
+      el("div", { className: "pills" }, QURAN_TRANS.map(function(t) {
+        return el("button", {
+          type: "button",
+          className: "pill" + (route.trans === t.id ? " active" : ""),
+          "data-trans": t.id,
+          text: t.short,
+          onClick: function() {
+            if (route.trans === t.id) return;
+            var keepAyah = route.highlightAyah || findTopVisibleAyah();
+            state.quranTrans = t.id;
+            lsSet("rr-qtrans", t.id);
+            replaceRoute({
+              view: "quran_surah",
+              surah: route.surah,
+              trans: t.id,
+              highlightAyah: keepAyah
+            });
+          }
+        });
+      }))
+    ]);
+    appEl.appendChild(transBar);
+
+    appEl.appendChild(el("div", {
+      className: "hint",
+      style: "margin:0 2px 10px;",
+      text: su.name_arabic + " · " + su.ayah_count + " verses · " + su.revelation + " · Tap \"Compare 3\" on any verse to see all translations."
+    }));
+
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < su.ayahs.length; i++) {
+      var aNum = su.ayahs[i][0];
+      var aTxt = su.ayahs[i][1];
+      var isHl = route.highlightAyah === aNum;
+
+      (function(ayahNum, ayahText, highlighted) {
+        var cmpSlot = el("div");
+        var cmpOpen = false;
+        var cmpBtn = el("button", {
+          type: "button",
+          className: "cmp-btn",
+          text: "Compare 3",
+          onClick: async function() {
+            if (cmpOpen) {
+              cmpSlot.textContent = "";
+              cmpOpen = false;
+              cmpBtn.textContent = "Compare 3";
+              return;
+            }
+            cmpOpen = true;
+            cmpBtn.textContent = "Hide";
+            cmpSlot.textContent = "";
+            cmpSlot.appendChild(el("div", { className: "hint", text: "Loading translations…" }));
+            var allDs = await Promise.all(QURAN_TRANS.map(function(t) { return loadDataset(t.id); }));
+            var box = el("div", { className: "cmp-box" });
+            for (var ti = 0; ti < QURAN_TRANS.length; ti++) {
+              var sObj = allDs[ti].surahs[route.surah - 1];
+              var foundA = sObj.ayahs[ayahNum - 1];
+              var txt = foundA && foundA[0] === ayahNum ? foundA[1] : "";
+              box.appendChild(el("div", { className: "cmp-item" }, [
+                el("div", { className: "cmp-label", text: QURAN_TRANS[ti].short }),
+                el("div", { className: "v-text", text: txt })
+              ]));
+            }
+            cmpSlot.textContent = "";
+            cmpSlot.appendChild(box);
+          }
+        });
+
+        frag.appendChild(el("article", {
+          className: "verse-card" + (highlighted ? " hl" : ""),
+          "data-ayah": ayahNum
+        }, [
+          el("div", { className: "ayah-head" }, [
+            el("span", { className: "v-num", text: route.surah + ":" + ayahNum }),
+            cmpBtn
+          ]),
+          el("div", { className: "v-text", text: ayahText }),
+          cmpSlot
+        ]));
+      })(aNum, aTxt, isHl);
+    }
+    appEl.appendChild(frag);
+
+    appEl.appendChild(el("div", { className: "nav-bar" }, [
+      el("button", {
+        type: "button",
+        className: "btn-outline",
+        text: "← Prev Surah",
+        disabled: route.surah <= 1,
+        onClick: function() {
+          replaceRoute({ view: "quran_surah", surah: route.surah - 1, trans: route.trans });
+          window.scrollTo(0, 0);
+        }
+      }),
+      el("button", {
+        type: "button",
+        className: "btn-outline",
+        text: "Next Surah →",
+        disabled: route.surah >= 114,
+        onClick: function() {
+          replaceRoute({ view: "quran_surah", surah: route.surah + 1, trans: route.trans });
+          window.scrollTo(0, 0);
+        }
+      })
+    ]));
+
+    if (route.highlightAyah) {
+      scrollToHighlight('[data-ayah="' + route.highlightAyah + '"]');
+    }
+  }
+
+  function renderHadithBooks(route) {
+    var isBuk = route.col === "bukhari";
+    titleEl.textContent = isBuk ? "Sahih al-Bukhari" : "Sahih Muslim";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var books = isBuk ? BOOT.bukBooks : BOOT.musBooks;
+    var filterTerm = "";
+    var listEl = el("div", { className: "list" });
+
+    function drawBooks() {
+      listEl.textContent = "";
+      var ft = filterTerm.toLowerCase();
+      for (var i = 0; i < books.length; i++) {
+        var b = books[i];
+        var label = (b[0] === 0 ? "Introduction" : ("Book " + b[0] + ": " + b[1]));
+        if (ft && label.toLowerCase().indexOf(ft) === -1) continue;
+        (function(bk, lbl) {
+          listEl.appendChild(el("button", {
+            type: "button",
+            className: "row-btn",
+            onClick: function() {
+              pushRoute({ view: "hadith_book", col: route.col, book: bk[0] });
+            }
+          }, [
+            el("div", { className: "rb-main" }, [
+              el("div", { className: "rb-title", text: lbl }),
+              el("div", { className: "rb-sub", text: bk[2] + (bk[2] === 1 ? " hadith" : " hadiths") })
+            ]),
+            el("span", { className: "rb-chev", text: "›" })
+          ]));
+        })(b, label);
+      }
+    }
+
+    var fInput = el("input", {
+      type: "search",
+      className: "filter-input",
+      placeholder: "Filter books…",
+      "aria-label": "Filter hadith books",
+      onInput: function(e) {
+        filterTerm = e.target.value;
+        drawBooks();
+      }
+    });
+
+    appEl.appendChild(fInput);
+    appEl.appendChild(listEl);
+    drawBooks();
+  }
+
+  async function renderHadithBook(route) {
+    var isBuk = route.col === "bukhari";
+    var books = isBuk ? BOOT.bukBooks : BOOT.musBooks;
+    var bkIdx = books.findIndex(function(b) { return b[0] === route.book; });
+    var bkMeta = books[bkIdx] || [route.book, "Book " + route.book, 0];
+    var bkTitle = bkMeta[0] === 0 ? "Muslim: Introduction" : ((isBuk ? "Bukhari" : "Muslim") + " Bk " + bkMeta[0]);
+
+    titleEl.textContent = bkTitle;
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening " + bkMeta[1] + "…" }));
+
+    var ds = await loadDataset(route.col);
+    if (currentRoute() !== route) return;
+
+    appEl.textContent = "";
+
+    if (route.notice) {
+      appEl.appendChild(el("div", { className: "info-banner", text: route.notice }));
+    }
+
+    appEl.appendChild(el("div", { className: "sec-title", text: bkMeta[0] === 0 ? "Introduction" : ("Book " + bkMeta[0] + " — " + bkMeta[1]) }));
+
+    if (!isBuk && bkMeta[0] === 0) {
+      appEl.appendChild(el("div", {
+        className: "info-banner",
+        text: "Showing the 3 Introduction narrations that have English text in this dataset (89 other introduction entries have no English text)."
+      }));
+    }
+
+    function makeBookNav() {
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "← Prev Book",
+          disabled: bkIdx <= 0,
+          onClick: function() {
+            replaceRoute({ view: "hadith_book", col: route.col, book: books[bkIdx - 1][0] });
+            window.scrollTo(0, 0);
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Next Book →",
+          disabled: bkIdx < 0 || bkIdx >= books.length - 1,
+          onClick: function() {
+            replaceRoute({ view: "hadith_book", col: route.col, book: books[bkIdx + 1][0] });
+            window.scrollTo(0, 0);
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeBookNav());
+
+    var frag = document.createDocumentFragment();
+    var hiddenCount = 0;
+
+    for (var i = 0; i < ds.hadiths.length; i++) {
+      var h = ds.hadiths[i];
+      if (h.book !== route.book) continue;
+      if (isBuk && (h.status === "merged_placeholder" || !h.text || !h.text.trim())) {
+        hiddenCount++;
+        continue;
+      }
+      if (!isBuk && (MUS_HIDDEN_STATUS[h.status] || !h.text || !h.text.trim())) {
+        hiddenCount++;
+        continue;
+      }
+
+      var isHl = route.highlightId === h.id;
+      var primaryRef = h.ref || ((isBuk ? "Sahih al-Bukhari " : "Sahih Muslim ") + h.n);
+      var refNodes = [document.createTextNode(primaryRef)];
+      if (isBuk && h.sunnah_ref && h.sunnah_ref !== h.ref) {
+        refNodes.push(el("span", { className: "h-badge", text: "Sunnah.com: " + h.sunnah_ref }));
+      }
+
+      frag.appendChild(el("article", {
+        className: "hadith-card" + (isHl ? " hl" : ""),
+        "data-hid": h.id,
+        "data-hn": h.n || ""
+      }, [
+        el("div", { className: "h-ref" }, refNodes),
+        el("div", { className: "h-inbook", text: h.in_book || "" }),
+        el("div", { className: "h-text", text: h.text })
+      ]));
+    }
+
+    appEl.appendChild(frag);
+    if (hiddenCount > 0 && !(bkMeta[0] === 0 && !isBuk)) {
+      appEl.appendChild(el("p", {
+        className: "hint",
+        text: hiddenCount + (isBuk ? " merged placeholder" : " duplicate or empty") + (hiddenCount === 1 ? " entry" : " entries") + " hidden."
+      }));
+    }
+    appEl.appendChild(makeBookNav());
+
+    if (route.highlightId) {
+      scrollToHighlight('[data-hid="' + route.highlightId + '"]');
+    }
+  }
+
+  function renderSearch() {
+    titleEl.textContent = "Keyword Search";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var qInput = el("input", {
+      type: "search",
+      id: "search-input",
+      className: "jump-input",
+      value: state.searchQuery,
+      placeholder: "Search words or \"exact phrase\"…",
+      "aria-label": "Search keywords"
+    });
+
+    var scopeSel = el("select", {
+      id: "search-scope",
+      className: "search-select",
+      "aria-label": "Search collection filter",
+      onChange: function(e) { state.searchScope = e.target.value; }
+    }, SEARCH_SCOPES.map(function(sc) {
+      var opt = el("option", { value: sc.id, text: sc.label });
+      if (sc.id === state.searchScope) opt.selected = true;
+      return opt;
+    }));
+
+    var statusBox = el("div", { id: "search-status", className: "hint" });
+    var resultsBox = el("div", { id: "search-results" });
+
+    function drawResults() {
+      resultsBox.textContent = "";
+      statusBox.textContent = "";
+      if (!state.searchResults) return;
+      var total = state.searchResults.results.length;
+      var ms = state.searchResults.elapsedMs;
+      var terms = state.searchResults.terms;
+
+      if (total === 0) {
+        statusBox.textContent = "No matches found (" + ms + " ms).";
+        return;
+      }
+      var shown = Math.min(state.searchShown, total);
+      statusBox.textContent = total.toLocaleString() + (total === 1 ? " match" : " matches") + " found in " + ms + " ms · Showing " + shown + " of " + total.toLocaleString();
+
+      var frag = document.createDocumentFragment();
+      for (var i = 0; i < shown; i++) {
+        (function(item) {
+          frag.appendChild(el("button", {
+            type: "button",
+            className: "res-card",
+            onClick: function() { pushRoute(item.route); }
+          }, [
+            el("div", { className: "res-ref" }, [
+              document.createTextNode(item.ref),
+              el("span", { className: "res-col", text: item.col })
+            ]),
+            el("div", { className: "res-snip" }, [makeSnippetNodes(item.text, terms)])
+          ]));
+        })(state.searchResults.results[i]);
+      }
+      resultsBox.appendChild(frag);
+
+      if (shown < total) {
+        resultsBox.appendChild(el("button", {
+          type: "button",
+          id: "search-more",
+          className: "btn-outline",
+          style: "width:100%;margin-top:6px;",
+          text: "Show 50 more (" + shown + " of " + total.toLocaleString() + " shown)",
+          onClick: function() {
+            state.searchShown += 50;
+            drawResults();
+          }
+        }));
+      }
+    }
+
+    var form = el("form", {
+      className: "search-controls",
+      onSubmit: async function(e) {
+        e.preventDefault();
+        var q = qInput.value.trim();
+        state.searchQuery = q;
+        state.searchShown = 50;
+        if (!q) {
+          state.searchResults = null;
+          statusBox.textContent = "Type one or more words to search.";
+          resultsBox.textContent = "";
+          return;
+        }
+        statusBox.textContent = "Searching…";
+        resultsBox.textContent = "";
+        await new Promise(function(r) { setTimeout(r, 10); });
+        state.searchResults = await runSearch(q, state.searchScope);
+        drawResults();
+      }
+    }, [
+      el("div", { className: "jump-form" }, [
+        qInput,
+        el("button", { type: "submit", id: "search-go", className: "btn-go", text: "Search" })
+      ]),
+      scopeSel
+    ]);
+
+    appEl.appendChild(el("div", { className: "card" }, [form, statusBox]));
+    appEl.appendChild(resultsBox);
+    drawResults();
+  }
+
+  // Import state & file picker
+  var importFileInput = document.getElementById("import-file-input");
+  var clearModal = document.getElementById("clear-modal");
+  var clearConfirmBtn = document.getElementById("clear-confirm");
+  var clearCancelBtn = document.getElementById("clear-cancel");
+
+  var importBusy = false;
+  var importProgressPct = 0;
+  var importProgressMsg = "";
+  var importErrorMsg = "";
+  var librarySuccessMsg = "";
+
+  function resetStackTo(route) {
+    state.stack = [route];
+    histIds = [0];
+    nextHistId = 1;
+    pendingBacks = 0;
+    histPos = 0;
+    curHistId = 0;
+    histPushed = [true];
+    histBaseOk = histReplace(0);
+    render();
+  }
+
+  function updateProgressDom(pct, msg) {
+    importProgressPct = pct;
+    importProgressMsg = msg;
+    var wrap = document.getElementById("import-progress");
+    var fill = document.getElementById("import-progress-fill");
+    var label = document.getElementById("import-progress-msg");
+    if (wrap) wrap.classList.remove("hidden");
+    if (fill) fill.style.width = pct + "%";
+    if (label) label.textContent = msg;
+  }
+
+  function setImportButtonsDisabled(disabled) {
+    var b1 = document.getElementById("btn-import-first");
+    var b2 = document.getElementById("btn-reimport");
+    var b3 = document.getElementById("btn-clear-library");
+    if (b1) b1.disabled = disabled;
+    if (b2) b2.disabled = disabled;
+    if (b3) b3.disabled = disabled;
+  }
+
+  async function runLibraryImport(file) {
+    if (importBusy || !file) return;
+    importBusy = true;
+    importErrorMsg = "";
+    librarySuccessMsg = "";
+    var errEl = document.getElementById("import-error");
+    if (errEl) { errEl.textContent = ""; errEl.classList.add("hidden"); }
+    setImportButtonsDisabled(true);
+
+    var t0 = performance.now();
+    try {
+      updateProgressDom(6, "Reading file…");
+      await new Promise(function(r) { setTimeout(r, 16); });
+      var buf = await file.arrayBuffer();
+      var bytes = new Uint8Array(buf);
+      if (bytes.length < 2) {
+        throw new Error("That file is empty. Please choose reference-library-pack.gz.");
+      }
+
+      updateProgressDom(18, "Unpacking library…");
+      await new Promise(function(r) { setTimeout(r, 16); });
+
+      var jsonText;
+      var isGzip = bytes[0] === 0x1f && bytes[1] === 0x8b;
+      if (isGzip) {
+        if (typeof DecompressionStream !== "function") {
+          throw new Error("This browser does not support built-in gzip unpacking. Please open in Chrome.");
+        }
+        try {
+          var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+          var reader = stream.getReader();
+          var decoder = new TextDecoder("utf-8");
+          var chunks = [];
+          while (true) {
+            var r = await reader.read();
+            if (r.done) break;
+            chunks.push(decoder.decode(r.value, { stream: true }));
+          }
+          chunks.push(decoder.decode());
+          jsonText = chunks.join("");
+        } catch (_) {
+          throw new Error("Could not unpack that file. Make sure you chose reference-library-pack.gz and that it finished downloading.");
+        }
+      } else {
+        jsonText = new TextDecoder("utf-8").decode(bytes);
+      }
+
+      var parsed;
+      try {
+        parsed = JSON.parse(jsonText);
+      } catch (_) {
+        throw new Error("That does not look like a Reference Reader library file. Please choose reference-library-pack.gz.");
+      }
+
+      if (!parsed || typeof parsed !== "object" || !parsed.collections || typeof parsed.collections !== "object") {
+        throw new Error("This file is missing the library collections. Please choose reference-library-pack.gz.");
+      }
+      if (parsed.format && parsed.format !== "reference-reader-pack") {
+        throw new Error("Unrecognized library format. Please choose reference-library-pack.gz.");
+      }
+
+      // Extract & validate all 6 collections BEFORE touching IndexedDB
+      var normalized = {};
+      for (var i = 0; i < COLLECTION_SPECS.length; i++) {
+        var spec = COLLECTION_SPECS[i];
+        var found = null;
+        for (var a = 0; a < spec.aliases.length; a++) {
+          if (parsed.collections[spec.aliases[a]]) {
+            found = parsed.collections[spec.aliases[a]];
+            break;
+          }
+        }
+        if (!found || typeof found !== "object") {
+          throw new Error("Library file is incomplete (missing " + spec.label + "). Existing data was not changed.");
+        }
+        normalized[spec.id] = found;
+      }
+
+      if (!Array.isArray(normalized.nwt.books) || !normalized.nwt.books.length ||
+          !Array.isArray(normalized.q_hk.surahs) || !normalized.q_hk.surahs.length ||
+          !Array.isArray(normalized.q_cq.surahs) || !normalized.q_cq.surahs.length ||
+          !Array.isArray(normalized.q_si.surahs) || !normalized.q_si.surahs.length ||
+          !Array.isArray(normalized.bukhari.hadiths) || !Array.isArray(normalized.bukhari.books) ||
+          !Array.isArray(normalized.muslim.hadiths) || !Array.isArray(normalized.muslim.books)) {
+        throw new Error("Library file structure is invalid. Existing data was not changed.");
+      }
+
+      var summary = buildBootAndCounts(normalized);
+
+      // Save each of the 6 collections into IndexedDB with clear progress
+      for (var s = 0; s < COLLECTION_SPECS.length; s++) {
+        var sp = COLLECTION_SPECS[s];
+        var pct = 30 + Math.round(((s + 1) / COLLECTION_SPECS.length) * 62);
+        updateProgressDom(pct, "Saving " + sp.label + " (" + (s + 1) + " of " + COLLECTION_SPECS.length + ")…");
+        await new Promise(function(r) { setTimeout(r, 16); });
+        await idbPut("collections", sp.id, normalized[sp.id]);
+      }
+
+      var meta = {
+        format: "reference-reader-pack",
+        version: parsed.version || 1,
+        importedAt: new Date().toISOString(),
+        fileName: file.name || "reference-library-pack.gz",
+        bootIndex: summary.bootIndex,
+        counts: summary.counts
+      };
+      await idbPut("meta", "library", meta);
+
+      // Refresh in-memory state
+      DS_CACHE = {};
+      BOOT = meta.bootIndex;
+      LIB_META = meta;
+      rebuildSurahNameMap();
+      state.searchResults = null;
+      PERF.lastImportMs = Math.round(performance.now() - t0);
+
+      updateProgressDom(100, "Library ready!");
+      var wasLibraryView = currentRoute().view === "library";
+      await new Promise(function(r) { setTimeout(r, 120); });
+
+      importProgressPct = 0;
+      importProgressMsg = "";
+      importBusy = false;
+      if (wasLibraryView) {
+        librarySuccessMsg = "Library updated and saved offline.";
+        render();
+      } else {
+        resetStackTo({ view: "home" });
+      }
+    } catch (err) {
+      importErrorMsg = (err && err.message) ? err.message : "Could not import that file.";
+      importProgressPct = 0;
+      importProgressMsg = "";
+      var wrap = document.getElementById("import-progress");
+      if (wrap) wrap.classList.add("hidden");
+      var eBox = document.getElementById("import-error");
+      if (eBox) {
+        eBox.textContent = importErrorMsg;
+        eBox.classList.remove("hidden");
+      }
+    } finally {
+      importBusy = false;
+      setImportButtonsDisabled(false);
+    }
+  }
+
+  importFileInput.addEventListener("change", function() {
+    var f = importFileInput.files && importFileInput.files[0];
+    importFileInput.value = "";
+    if (f) runLibraryImport(f);
+  });
+
+  clearCancelBtn.addEventListener("click", function() {
+    clearModal.classList.add("hidden");
+  });
+  clearModal.addEventListener("click", function(e) {
+    if (e.target === clearModal) clearModal.classList.add("hidden");
+  });
+  clearConfirmBtn.addEventListener("click", async function() {
+    clearModal.classList.add("hidden");
+    try {
+      await idbClearAll();
+      DS_CACHE = {};
+      LIB_META = null;
+      BOOT = { nwtBooks: [], surahs: [], bukBooks: [], musBooks: [] };
+      rebuildSurahNameMap();
+      state.searchResults = null;
+      state.searchQuery = "";
+      state.jumpError = "";
+      importErrorMsg = "";
+      librarySuccessMsg = "";
+      resetStackTo({ view: "setup" });
+    } catch (err) {
+      importErrorMsg = "Could not clear library: " + (err && err.message ? err.message : "storage error");
+      render();
+    }
+  });
+
+  function formatImportDate(iso) {
+    if (!iso) return "Unknown";
+    try {
+      var d = new Date(iso);
+      return d.toLocaleString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      });
+    } catch (_) {
+      return iso;
+    }
+  }
+
+  function renderSetup() {
+    titleEl.textContent = "Reference Reader";
+    backBtn.classList.add("hidden");
+    searchTopBtn.classList.add("hidden");
+    appEl.textContent = "";
+
+    var errBox = el("div", {
+      id: "import-error",
+      className: "err-msg" + (importErrorMsg ? "" : " hidden"),
+      role: "alert",
+      text: importErrorMsg
+    });
+
+    var progWrap = el("div", {
+      id: "import-progress",
+      className: "progress-wrap" + (importBusy ? "" : " hidden"),
+      "aria-live": "polite"
+    }, [
+      el("div", { className: "progress-track" }, [
+        el("div", { id: "import-progress-fill", className: "progress-fill", style: "width:" + importProgressPct + "%" })
+      ]),
+      el("div", { id: "import-progress-msg", className: "progress-msg", text: importProgressMsg })
+    ]);
+
+    var card = el("div", { className: "card setup-card" }, [
+      el("h2", { className: "setup-title", text: "Import Your Library" }),
+      el("p", {
+        className: "setup-lead",
+        text: "This app stores no texts online. Import your private library file once from your device, and it will open instantly and work 100% offline from your home screen."
+      }),
+      el("ol", { className: "setup-steps" }, [
+        el("li", { text: "Download reference-library-pack.gz to your device." }),
+        el("li", { text: "Tap Import Library File below and pick that file." }),
+        el("li", { text: "Everything saves privately on this device with zero internet needed." })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-import-first",
+        className: "btn-import",
+        text: "Import Library File",
+        disabled: importBusy,
+        onClick: function() {
+          if (importBusy) return;
+          importFileInput.click();
+        }
+      }),
+      progWrap,
+      errBox
+    ]);
+
+    appEl.appendChild(card);
+    appEl.appendChild(el("p", {
+      className: "foot-note",
+      text: "Private offline reference reader · Zero tracking · Your library never leaves your device"
+    }));
+  }
+
+  function renderLibrary() {
+    titleEl.textContent = "Library & Storage";
+    backBtn.classList.remove("hidden");
+    searchTopBtn.classList.add("hidden");
+    appEl.textContent = "";
+
+    var counts = (LIB_META && LIB_META.counts) ? LIB_META.counts : {};
+    var rows = [
+      {
+        name: "2013 Revised NWT",
+        meta: counts.nwt
+          ? (counts.nwt.books + " books · " + counts.nwt.chapters.toLocaleString() + " chapters · " + counts.nwt.verses.toLocaleString() + " verses")
+          : "Loaded"
+      },
+      {
+        name: "Quran — Hilali & Khan",
+        meta: counts.q_hk ? (counts.q_hk.surahs + " surahs · " + counts.q_hk.ayahs.toLocaleString() + " ayahs") : "Loaded"
+      },
+      {
+        name: "Quran — The Clear Quran",
+        meta: counts.q_cq ? (counts.q_cq.surahs + " surahs · " + counts.q_cq.ayahs.toLocaleString() + " ayahs") : "Loaded"
+      },
+      {
+        name: "Quran — Sahih International",
+        meta: counts.q_si ? (counts.q_si.surahs + " surahs · " + counts.q_si.ayahs.toLocaleString() + " ayahs") : "Loaded"
+      },
+      {
+        name: "Sahih al-Bukhari",
+        meta: counts.bukhari ? (counts.bukhari.books + " books · " + counts.bukhari.hadiths.toLocaleString() + " hadiths") : "Loaded"
+      },
+      {
+        name: "Sahih Muslim",
+        meta: counts.muslim ? (counts.muslim.books + " books · " + counts.muslim.hadiths.toLocaleString() + " hadiths") : "Loaded"
+      }
+    ];
+
+    var listEl = el("div", { className: "lib-list", id: "library-collections-list" }, rows.map(function(r) {
+      return el("div", { className: "lib-item" }, [
+        el("div", { className: "lib-name", text: r.name }),
+        el("div", { className: "lib-meta", text: r.meta })
+      ]);
+    }));
+
+    var okBox = librarySuccessMsg
+      ? el("div", { id: "library-ok", className: "ok-msg", text: librarySuccessMsg })
+      : null;
+
+    var errBox = el("div", {
+      id: "import-error",
+      className: "err-msg" + (importErrorMsg ? "" : " hidden"),
+      role: "alert",
+      text: importErrorMsg
+    });
+
+    var progWrap = el("div", {
+      id: "import-progress",
+      className: "progress-wrap" + (importBusy ? "" : " hidden"),
+      "aria-live": "polite"
+    }, [
+      el("div", { className: "progress-track" }, [
+        el("div", { id: "import-progress-fill", className: "progress-fill", style: "width:" + importProgressPct + "%" })
+      ]),
+      el("div", { id: "import-progress-msg", className: "progress-msg", text: importProgressMsg })
+    ]);
+
+    var infoCardChildren = [
+      el("div", { className: "sec-title", text: "Loaded Collections (6)" }),
+      el("p", {
+        className: "hint",
+        id: "library-import-date",
+        text: "Imported: " + formatImportDate(LIB_META && LIB_META.importedAt)
+      }),
+      listEl
+    ];
+    if (okBox) infoCardChildren.push(okBox);
+    appEl.appendChild(el("div", { className: "card" }, infoCardChildren));
+
+    appEl.appendChild(el("div", { className: "card" }, [
+      el("div", { className: "sec-title", text: "Manage Local Library" }),
+      el("button", {
+        type: "button",
+        id: "btn-reimport",
+        className: "btn-import",
+        text: "Re-import Library File",
+        disabled: importBusy,
+        onClick: function() {
+          if (importBusy) return;
+          librarySuccessMsg = "";
+          importFileInput.click();
+        }
+      }),
+      progWrap,
+      errBox,
+      el("div", { style: "height:10px" }),
+      el("button", {
+        type: "button",
+        id: "btn-clear-library",
+        className: "btn-danger",
+        text: "Clear Library",
+        disabled: importBusy,
+        onClick: function() {
+          if (importBusy) return;
+          clearModal.classList.remove("hidden");
+        }
+      })
+    ]));
+  }
+
+  function render() {
+    var route = currentRoute();
+    if (!LIB_META && route.view !== "setup") {
+      state.stack = [{ view: "setup" }];
+      route = state.stack[0];
+    }
+    if (route.view !== "setup" && route.view !== "library") {
+      searchTopBtn.classList.remove("hidden");
+    }
+    // Fresh visit to Library & Storage: drop stale error/success banners from an earlier visit.
+    if (route.view === "library" && lastRenderedView !== "library") {
+      importErrorMsg = "";
+      librarySuccessMsg = "";
+    }
+    lastRenderedView = route.view;
+    renderView(route);
+    requestAnimationFrame(updateStickyOffset);
+  }
+  var lastRenderedView = null;
+  function renderView(route) {
+    if (route.view === "setup") renderSetup();
+    else if (route.view === "library") renderLibrary();
+    else if (route.view === "home") renderHome();
+    else if (route.view === "nwt_books") renderNwtBooks();
+    else if (route.view === "nwt_chapters") renderNwtChapters(route);
+    else if (route.view === "nwt_chapter") renderNwtChapter(route);
+    else if (route.view === "islam_hub") renderIslamHub();
+    else if (route.view === "quran_surahs") renderQuranSurahs(route);
+    else if (route.view === "quran_surah") renderQuranSurah(route);
+    else if (route.view === "hadith_books") renderHadithBooks(route);
+    else if (route.view === "hadith_book") renderHadithBook(route);
+    else if (route.view === "search") renderSearch();
+  }
+
+  // Register Service Worker safely for offline PWA support
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
+    try {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function() {});
+    } catch (_) {}
+  }
+
+  // Async startup: check IndexedDB meta only (instant startup)
+  applyTextSize(state.textSize);
+  appEl.appendChild(el("div", { className: "loading-box", text: "Opening Reference Reader…" }));
+
+  (async function boot() {
+    var t0 = performance.now();
+    try {
+      var meta = await idbGet("meta", "library");
+      if (meta && meta.bootIndex && Array.isArray(meta.bootIndex.nwtBooks) && meta.bootIndex.nwtBooks.length &&
+          Array.isArray(meta.bootIndex.surahs) && meta.bootIndex.surahs.length) {
+        LIB_META = meta;
+        BOOT = meta.bootIndex;
+        rebuildSurahNameMap();
+        PERF.startupMs = Math.round(performance.now() - t0);
+        resetStackTo({ view: "home" });
+        return;
+      }
+    } catch (_) {}
+    PERF.startupMs = Math.round(performance.now() - t0);
+    resetStackTo({ view: "setup" });
+  })();
+})();
+</script>
+</body>
+</html>
