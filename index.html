@@ -275,6 +275,19 @@ main {
 .religion-card.islam {
   border-left-color: var(--go);
 }
+.religion-card.lds {
+  border-left-color: #7c4a1e;
+}
+.meta-banner {
+  background: var(--accent-soft);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: .88rem;
+  color: var(--ink);
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
 
 /* Chapter grid */
 .chap-grid {
@@ -771,7 +784,7 @@ mark {
 <div class="modal-bg hidden" id="clear-modal" role="dialog" aria-modal="true" aria-labelledby="clear-modal-title">
   <div class="modal-box">
     <h2 id="clear-modal-title">Clear Library?</h2>
-    <p class="modal-text">This removes all 6 imported collections from this device. You can re-import your private library file at any time.</p>
+    <p class="modal-text">This removes all imported collections from this device. You can re-import your private library file at any time.</p>
     <div class="modal-actions">
       <button type="button" class="btn-danger-solid" id="clear-confirm">Yes, Clear Library</button>
       <button type="button" class="btn-outline" id="clear-cancel">Cancel</button>
@@ -785,7 +798,7 @@ mark {
 (function() {
   "use strict";
 
-  var BOOT = { nwtBooks: [], surahs: [], bukBooks: [], musBooks: [] };
+  var BOOT = { nwtBooks: [], surahs: [], bukBooks: [], musBooks: [], bomBooks: [], dcSections: 0, dcOds: [], pgpBooks: [], kfdSections: [], bom1830Books: [], bom1830FrontCount: 0 };
   var LIB_META = null;
   var COLLECTION_SPECS = [
     { id: "nwt", aliases: ["nwt"], label: "2013 Revised NWT" },
@@ -793,7 +806,12 @@ mark {
     { id: "q_cq", aliases: ["q_cq", "quran_cq"], label: "Quran — The Clear Quran" },
     { id: "q_si", aliases: ["q_si", "quran_si"], label: "Quran — Sahih International" },
     { id: "bukhari", aliases: ["bukhari", "hadith_bukhari"], label: "Sahih al-Bukhari" },
-    { id: "muslim", aliases: ["muslim", "hadith_muslim"], label: "Sahih Muslim" }
+    { id: "muslim", aliases: ["muslim", "hadith_muslim"], label: "Sahih Muslim" },
+    { id: "lds_bom", aliases: ["lds_bom"], label: "Book of Mormon (2013)" },
+    { id: "lds_dc", aliases: ["lds_dc"], label: "Doctrine & Covenants" },
+    { id: "lds_pgp", aliases: ["lds_pgp"], label: "Pearl of Great Price" },
+    { id: "lds_kfd", aliases: ["lds_kfd"], label: "King Follett Discourse (1844)" },
+    { id: "lds_bom1830", aliases: ["lds_bom1830"], label: "1830 Original Book of Mormon" }
   ];
 
   // Safe storage helpers (never crash in restricted contexts)
@@ -937,11 +955,42 @@ mark {
       return total;
     }
 
+    var bomObj = cols.lds_bom;
+    var dcObj = cols.lds_dc;
+    var pgpObj = cols.lds_pgp;
+    var kfdObj = cols.lds_kfd;
+    var bom1830Obj = cols.lds_bom1830;
+
+    function countBookVerses(obj) {
+      var ch = 0, vv = 0;
+      for (var i = 0; i < obj.books.length; i++) {
+        ch += obj.books[i].chapters.length;
+        for (var j = 0; j < obj.books[i].chapters.length; j++) vv += obj.books[i].chapters[j].verses.length;
+      }
+      return { books: obj.books.length, chapters: ch, verses: vv };
+    }
+    var dcVerses = 0;
+    for (var dsI = 0; dsI < dcObj.sections.length; dsI++) dcVerses += dcObj.sections[dsI].verses.length;
+    var kfdParas = 0;
+    for (var kfI = 0; kfI < kfdObj.sections.length; kfI++) kfdParas += kfdObj.sections[kfI].paragraphs.length;
+    var b30Chaps = 0, b30Paras = 0;
+    for (var b3I = 0; b3I < bom1830Obj.books.length; b3I++) {
+      b30Chaps += bom1830Obj.books[b3I].chapters.length;
+      for (var c3I = 0; c3I < bom1830Obj.books[b3I].chapters.length; c3I++) b30Paras += bom1830Obj.books[b3I].chapters[c3I].paragraphs.length;
+    }
+
     var bootIndex = {
       nwtBooks: nwtObj.books.map(function(bk) { return [bk.n, bk.name, bk.chapters.length]; }),
       surahs: qObj.surahs.map(function(s) { return [s.n, s.name, s.name_english, s.name_arabic, s.label, s.revelation, s.ayah_count]; }),
       bukBooks: bukObj.books.map(function(bk) { return [bk.n, bk.name, bukVisCount[bk.n] || 0]; }),
-      musBooks: musObj.books.map(function(bk) { return [bk.n, bk.name, musVisCount[bk.n] || 0]; })
+      musBooks: musObj.books.map(function(bk) { return [bk.n, bk.name, musVisCount[bk.n] || 0]; }),
+      bomBooks: bomObj.books.map(function(bk) { return [bk.n, bk.name, bk.chapters.length]; }),
+      dcSections: dcObj.sections.length,
+      dcOds: (dcObj.official_declarations || []).map(function(od) { return [od.n, od.title, od.paragraphs.length]; }),
+      pgpBooks: pgpObj.books.map(function(bk) { return [bk.n, bk.name, bk.chapters.length]; }),
+      kfdSections: kfdObj.sections.map(function(s) { return [s.n, s.title, s.paragraphs.length]; }),
+      bom1830Books: bom1830Obj.books.map(function(bk) { return [bk.n, bk.name, bk.chapters.length, bk.chapters.map(function(c) { return c.roman || String(c.c); })]; }),
+      bom1830FrontCount: (bom1830Obj.front_matter || []).length
     };
 
     var counts = {
@@ -950,7 +999,12 @@ mark {
       q_cq: { surahs: cols.q_cq.surahs.length, ayahs: countAyahs(cols.q_cq) },
       q_si: { surahs: cols.q_si.surahs.length, ayahs: countAyahs(cols.q_si) },
       bukhari: { books: bukObj.books.length, hadiths: bukVisibleTotal },
-      muslim: { books: musObj.books.length, hadiths: musVisibleTotal }
+      muslim: { books: musObj.books.length, hadiths: musVisibleTotal },
+      lds_bom: countBookVerses(bomObj),
+      lds_dc: { sections: dcObj.sections.length, verses: dcVerses, ods: (dcObj.official_declarations || []).length },
+      lds_pgp: countBookVerses(pgpObj),
+      lds_kfd: { sections: kfdObj.sections.length, paragraphs: kfdParas },
+      lds_bom1830: { books: bom1830Obj.books.length, chapters: b30Chaps, paragraphs: b30Paras, front: (bom1830Obj.front_matter || []).length }
     };
 
     return { bootIndex: bootIndex, counts: counts };
@@ -1280,6 +1334,75 @@ mark {
     return BOOT.surahs[surahNum - 1] || null;
   }
 
+  function hasLdsData() {
+    return !!(BOOT && Array.isArray(BOOT.bomBooks) && BOOT.bomBooks.length);
+  }
+
+  function findBomBookMeta(bookNum) {
+    return (BOOT.bomBooks || [])[bookNum - 1] || null;
+  }
+  function findPgpBookMeta(bookNum) {
+    return (BOOT.pgpBooks || [])[bookNum - 1] || null;
+  }
+  function findBom1830BookMeta(bookNum) {
+    return (BOOT.bom1830Books || [])[bookNum - 1] || null;
+  }
+
+  var BOM_ABBR = (function() {
+    var map = {};
+    function add(n, names) {
+      for (var i = 0; i < names.length; i++) {
+        map[names[i].toLowerCase().replace(/[^a-z0-9]/g, "")] = n;
+      }
+    }
+    add(1, ["1 nephi", "1nephi", "1 ne", "1ne", "first nephi", "i nephi"]);
+    add(2, ["2 nephi", "2nephi", "2 ne", "2ne", "second nephi", "ii nephi"]);
+    add(3, ["jacob", "jac"]);
+    add(4, ["enos"]);
+    add(5, ["jarom", "jar"]);
+    add(6, ["omni"]);
+    add(7, ["words of mormon", "wordsofmormon", "w of m", "wofm", "wom"]);
+    add(8, ["mosiah", "mos"]);
+    add(9, ["alma"]);
+    add(10, ["helaman", "hel"]);
+    add(11, ["3 nephi", "3nephi", "3 ne", "3ne", "third nephi", "iii nephi"]);
+    add(12, ["4 nephi", "4nephi", "4 ne", "4ne", "fourth nephi", "iv nephi"]);
+    add(13, ["mormon", "morm"]);
+    add(14, ["ether", "eth"]);
+    add(15, ["moroni", "moro"]);
+    return map;
+  })();
+
+  var PGP_ABBR = (function() {
+    var map = {};
+    function add(n, names) {
+      for (var i = 0; i < names.length; i++) {
+        map[names[i].toLowerCase().replace(/[^a-z0-9]/g, "")] = n;
+      }
+    }
+    add(1, ["moses"]);
+    add(2, ["abraham", "abr"]);
+    add(3, ["joseph smith matthew", "joseph smith—matthew", "js-m", "jsm", "js matthew"]);
+    add(4, ["joseph smith history", "joseph smith—history", "js-h", "jsh", "js history"]);
+    add(5, ["articles of faith", "article of faith", "a of f", "aoff", "aof"]);
+    return map;
+  })();
+
+  function parseRomanChapter(str) {
+    var s = String(str || "").trim().toUpperCase();
+    if (/^\d+$/.test(s)) return parseInt(s, 10);
+    if (!/^[IVXL]+$/.test(s)) return null;
+    var vals = { I: 1, V: 5, X: 10, L: 50 };
+    var total = 0;
+    for (var i = 0; i < s.length; i++) {
+      var cur = vals[s[i]];
+      var nxt = vals[s[i + 1]] || 0;
+      if (cur < nxt) total -= cur;
+      else total += cur;
+    }
+    return total > 0 ? total : null;
+  }
+
   function matchHadithNumber(target, nVal) {
     if (!nVal) return false;
     var t = target.toLowerCase().replace(/\s+/g, "");
@@ -1422,11 +1545,14 @@ mark {
     }
 
     // 3. Quran by Surah name: "Al-Nisa 34", "An-Nisa 4:34", "Al-Baqarah 255", "Surah Al-Fatihah 1"
+    var hasQPrefix = /^(?:surah|sura|quran|qur'an|q)\.?\s+/i.test(q);
     var qNameTry = q.replace(/^(?:surah|sura|quran|qur'an|q)\.?\s+/i, "");
     var qNameM = qNameTry.match(/^([a-zA-Z'\-\s]+?)(?:\s+(\d+)(?:[\s:]+(\d+))?)?$/);
     if (qNameM) {
       var rawName = qNameM[1].trim();
-      var sFound = SURAH_NAME_MAP[normSurahName(rawName)] || SURAH_NAME_MAP[rawName.toLowerCase().replace(/[^a-z0-9]/g, "")];
+      var rawClean = rawName.toLowerCase().replace(/[^a-z0-9]/g, "");
+      var skipForBook = !hasQPrefix && hasLdsData() && !!PGP_ABBR[rawClean] && qNameM[2];
+      var sFound = skipForBook ? null : (SURAH_NAME_MAP[normSurahName(rawName)] || SURAH_NAME_MAP[rawClean]);
       if (sFound) {
         var sm = findSurahMeta(sFound);
         var n1 = qNameM[2] ? parseInt(qNameM[2], 10) : null;
@@ -1481,22 +1607,119 @@ mark {
       }
     }
 
-    return { error: "Could not find \"" + q + "\". Try examples like Matt 25:25, Gen 1, 4:34, Al-Nisa 34, Bukhari 5134, or Muslim 8a." };
+    // 5. LDS: Official Declarations ("OD 1", "Official Declaration 2")
+    var odMatch = q.match(/^(?:official\s+declaration|od)\.?\s*([12])$/i);
+    if (odMatch) {
+      if (!hasLdsData()) return { error: "Mormonism (LDS) texts are not loaded in this library yet." };
+      return { route: { view: "lds_dc_od", od: parseInt(odMatch[1], 10) } };
+    }
+
+    // 6. LDS: Doctrine & Covenants ("D&C 130:22", "DC 132", "Doctrine and Covenants 9:8")
+    var dcMatch = q.match(/^(?:d\s*&\s*c|dc|doctrine\s+(?:and|&)\s+covenants)\.?\s+(\d+)(?:[\s:\.]+(\d+))?$/i);
+    if (dcMatch) {
+      if (!hasLdsData()) return { error: "Mormonism (LDS) texts are not loaded in this library yet." };
+      var secNum = parseInt(dcMatch[1], 10);
+      var secVerse = dcMatch[2] ? parseInt(dcMatch[2], 10) : null;
+      var maxSec = BOOT.dcSections || 138;
+      if (secNum < 1 || secNum > maxSec) {
+        return { error: "Doctrine & Covenants has sections 1 to " + maxSec + " (you entered " + secNum + ")." };
+      }
+      if (secVerse !== null) {
+        var dcDs = await loadDataset("lds_dc");
+        var secObj = dcDs.sections[secNum - 1];
+        var hasV = secObj.verses.some(function(v) { return v[0] === secVerse; });
+        if (!hasV) {
+          var lastDcV = secObj.verses[secObj.verses.length - 1][0];
+          return { error: "Verse " + secVerse + " is not in D&C " + secNum + " (D&C " + secNum + " has verses 1–" + lastDcV + ")." };
+        }
+      }
+      return { route: { view: "lds_dc_section", section: secNum, highlightVerse: secVerse } };
+    }
+
+    // 7. LDS: King Follett Discourse ("King Follett 5", "KFD 9")
+    var kfdMatch = q.match(/^(?:king\s+follett(?:\s+discourse)?|kfd)\.?\s*(\d+)?$/i);
+    if (kfdMatch) {
+      if (!hasLdsData()) return { error: "Mormonism (LDS) texts are not loaded in this library yet." };
+      if (!kfdMatch[1]) return { route: { view: "lds_kfd_sections" } };
+      var kSec = parseInt(kfdMatch[1], 10);
+      var maxK = (BOOT.kfdSections || []).length || 21;
+      if (kSec < 1 || kSec > maxK) {
+        return { error: "King Follett Discourse has sections 1 to " + maxK + " (you entered " + kSec + ")." };
+      }
+      return { route: { view: "lds_kfd_reader", section: kSec } };
+    }
+
+    // 8. LDS: 1830 Book of Mormon ("1830 1 Nephi 3", "1830 2 Nephi XII")
+    var b1830Match = q.match(/^1830\s+([1-4]?\s*[a-zA-Z][a-zA-Z\s\.]*?)\s+(?:ch\.?\s*)?(\d+|[ivxlIVXL]+)$/);
+    if (b1830Match) {
+      if (!hasLdsData()) return { error: "Mormonism (LDS) texts are not loaded in this library yet." };
+      var b1830Key = b1830Match[1].toLowerCase().replace(/[^a-z0-9]/g, "");
+      var b1830Num = BOM_ABBR[b1830Key];
+      if (b1830Num) {
+        var bm30 = findBom1830BookMeta(b1830Num);
+        var ch30 = parseRomanChapter(b1830Match[2]);
+        if (!ch30 || ch30 < 1 || ch30 > bm30[2]) {
+          return { error: "1830 " + bm30[1] + " has " + bm30[2] + " original chapter" + (bm30[2] === 1 ? "" : "s") + "." };
+        }
+        return { route: { view: "lds_bom1830_chapter", book: b1830Num, chapter: ch30 } };
+      }
+    }
+
+    // 9. LDS: Book of Mormon (2013) & Pearl of Great Price ("2 Nephi 25:23", "Alma 37", "Abraham 4", "JS-H 1:19")
+    var ldsMatch = q.match(/^([1-4]?\s*[a-zA-Z][a-zA-Z\s\.\-—]*?)\s+(\d+)(?:[\s:\.]+(\d+))?$/);
+    if (ldsMatch) {
+      var lKey = ldsMatch[1].toLowerCase().replace(/[^a-z0-9]/g, "");
+      var bomNum = BOM_ABBR[lKey];
+      var pgpNum = PGP_ABBR[lKey];
+      if (bomNum || pgpNum) {
+        if (!hasLdsData()) return { error: "Mormonism (LDS) texts are not loaded in this library yet." };
+        var lCol = bomNum ? "lds_bom" : "lds_pgp";
+        var lBook = bomNum || pgpNum;
+        var lMeta = bomNum ? findBomBookMeta(lBook) : findPgpBookMeta(lBook);
+        var lChap = parseInt(ldsMatch[2], 10);
+        var lVerse = ldsMatch[3] ? parseInt(ldsMatch[3], 10) : null;
+        if (lMeta[2] === 1 && lVerse === null && lChap > 1) {
+          lVerse = lChap;
+          lChap = 1;
+        }
+        if (lChap < 1 || lChap > lMeta[2]) {
+          return { error: lMeta[1] + " has " + lMeta[2] + " chapter" + (lMeta[2] === 1 ? "" : "s") + " (you entered " + lChap + ")." };
+        }
+        if (lVerse !== null) {
+          var lDs = await loadDataset(lCol);
+          var lChObj = lDs.books[lBook - 1].chapters[lChap - 1];
+          var lHasV = lChObj.verses.some(function(v) { return v[0] === lVerse; });
+          if (!lHasV) {
+            var lLastV = lChObj.verses[lChObj.verses.length - 1][0];
+            return { error: "Verse " + lVerse + " is not in " + lMeta[1] + " " + lChap + " (verses 1–" + lLastV + ")." };
+          }
+        }
+        return { route: { view: "lds_chapter", col: lCol, book: lBook, chapter: lChap, highlightVerse: lVerse } };
+      }
+    }
+
+    return { error: "Could not find \"" + q + "\". Try examples like Matt 25:25, 4:34, Bukhari 5134, 2 Nephi 25:23, or D&C 130:22." };
   }
 
   // =========================================================================
   // KEYWORD SEARCH
   // =========================================================================
   var SEARCH_SCOPES = [
-    { id: "all", label: "All Texts (JW + Islam)", datasets: ["nwt", "q_hk", "q_cq", "q_si", "bukhari", "muslim"] },
+    { id: "all", label: "All Texts (JW + Islam + LDS)", datasets: ["nwt", "q_hk", "q_cq", "q_si", "bukhari", "muslim", "lds_bom", "lds_dc", "lds_pgp", "lds_kfd", "lds_bom1830"] },
     { id: "jw", label: "Jehovah's Witnesses (2013 NWT)", datasets: ["nwt"] },
     { id: "islam", label: "Islam (Quran + Hadiths)", datasets: ["q_hk", "q_cq", "q_si", "bukhari", "muslim"] },
+    { id: "lds", label: "Mormonism / LDS (All 5 Texts)", datasets: ["lds_bom", "lds_dc", "lds_pgp", "lds_kfd", "lds_bom1830"] },
     { id: "nwt", label: "2013 Revised NWT", datasets: ["nwt"] },
     { id: "q_hk", label: "Quran — Hilali & Khan", datasets: ["q_hk"] },
     { id: "q_cq", label: "Quran — The Clear Quran", datasets: ["q_cq"] },
     { id: "q_si", label: "Quran — Sahih International", datasets: ["q_si"] },
     { id: "bukhari", label: "Sahih al-Bukhari", datasets: ["bukhari"] },
-    { id: "muslim", label: "Sahih Muslim", datasets: ["muslim"] }
+    { id: "muslim", label: "Sahih Muslim", datasets: ["muslim"] },
+    { id: "lds_bom", label: "Book of Mormon (2013)", datasets: ["lds_bom"] },
+    { id: "lds_dc", label: "Doctrine & Covenants (2013 + OD 1–2)", datasets: ["lds_dc"] },
+    { id: "lds_pgp", label: "Pearl of Great Price (2013)", datasets: ["lds_pgp"] },
+    { id: "lds_kfd", label: "King Follett Discourse (1844)", datasets: ["lds_kfd"] },
+    { id: "lds_bom1830", label: "1830 Original Book of Mormon", datasets: ["lds_bom1830"] }
   ];
 
   function parseQueryTerms(raw) {
@@ -1555,6 +1778,7 @@ mark {
 
     for (var di = 0; di < scope.datasets.length; di++) {
       var dsId = scope.datasets[di];
+      if (dsId.indexOf("lds_") === 0 && !hasLdsData()) continue;
       var ds = await loadDataset(dsId);
       if (dsId === "nwt") {
         for (var bi = 0; bi < ds.books.length; bi++) {
@@ -1606,6 +1830,106 @@ mark {
               text: h.text,
               route: { view: "hadith_book", col: dsId, book: h.book, highlightId: h.id }
             });
+          }
+        }
+      } else if (dsId === "lds_bom" || dsId === "lds_pgp") {
+        var ldsLabel = dsId === "lds_bom" ? "Book of Mormon (2013)" : "Pearl of Great Price";
+        for (var lbi = 0; lbi < ds.books.length; lbi++) {
+          var lbk = ds.books[lbi];
+          for (var lci = 0; lci < lbk.chapters.length; lci++) {
+            var lch = lbk.chapters[lci];
+            for (var lvi = 0; lvi < lch.verses.length; lvi++) {
+              var lv = lch.verses[lvi];
+              if (!lv[1]) continue;
+              if (textMatches(lv[1].toLowerCase(), terms)) {
+                results.push({
+                  ref: lbk.name + " " + lch.c + ":" + lv[0],
+                  col: ldsLabel,
+                  text: lv[1],
+                  route: { view: "lds_chapter", col: dsId, book: lbk.n, chapter: lch.c, highlightVerse: lv[0] }
+                });
+              }
+            }
+          }
+        }
+      } else if (dsId === "lds_dc") {
+        for (var dsi = 0; dsi < ds.sections.length; dsi++) {
+          var dsec = ds.sections[dsi];
+          for (var dvi = 0; dvi < dsec.verses.length; dvi++) {
+            var dv = dsec.verses[dvi];
+            if (!dv[1]) continue;
+            if (textMatches(dv[1].toLowerCase(), terms)) {
+              results.push({
+                ref: "D&C " + dsec.s + ":" + dv[0],
+                col: "Doctrine & Covenants",
+                text: dv[1],
+                route: { view: "lds_dc_section", section: dsec.s, highlightVerse: dv[0] }
+              });
+            }
+          }
+        }
+        var ods = ds.official_declarations || [];
+        for (var odi = 0; odi < ods.length; odi++) {
+          var od = ods[odi];
+          for (var opi = 0; opi < od.paragraphs.length; opi++) {
+            var op = od.paragraphs[opi];
+            if (!op[1]) continue;
+            if (textMatches(op[1].toLowerCase(), terms)) {
+              results.push({
+                ref: od.title + " ¶" + op[0],
+                col: "Doctrine & Covenants",
+                text: op[1],
+                route: { view: "lds_dc_od", od: od.n, highlightPara: op[0] }
+              });
+            }
+          }
+        }
+      } else if (dsId === "lds_kfd") {
+        for (var ksi = 0; ksi < ds.sections.length; ksi++) {
+          var ksec = ds.sections[ksi];
+          for (var kpi = 0; kpi < ksec.paragraphs.length; kpi++) {
+            var kp = ksec.paragraphs[kpi];
+            if (!kp[1]) continue;
+            if (textMatches(kp[1].toLowerCase(), terms)) {
+              results.push({
+                ref: "Sec. " + ksec.n + ": " + ksec.title + " (¶" + kp[0] + ")",
+                col: "King Follett Discourse (1844)",
+                text: kp[1],
+                route: { view: "lds_kfd_reader", section: ksec.n, highlightPara: kp[0] }
+              });
+            }
+          }
+        }
+      } else if (dsId === "lds_bom1830") {
+        var fm = ds.front_matter || [];
+        for (var fmi = 0; fmi < fm.length; fmi++) {
+          var fp = fm[fmi];
+          if (!fp[1]) continue;
+          if (textMatches(fp[1].toLowerCase(), terms)) {
+            results.push({
+              ref: "1830 Title Page & Preface ¶" + fp[0],
+              col: "1830 Book of Mormon",
+              text: fp[1],
+              route: { view: "lds_bom1830_front", highlightPara: fp[0] }
+            });
+          }
+        }
+        for (var b3i = 0; b3i < ds.books.length; b3i++) {
+          var b3 = ds.books[b3i];
+          for (var c3i = 0; c3i < b3.chapters.length; c3i++) {
+            var c3 = b3.chapters[c3i];
+            for (var p3i = 0; p3i < c3.paragraphs.length; p3i++) {
+              var p3 = c3.paragraphs[p3i];
+              if (!p3[1]) continue;
+              if (textMatches(p3[1].toLowerCase(), terms)) {
+                results.push({
+                  ref: "1830 " + b3.name + " Ch. " + c3.roman + " ¶" + p3[0],
+                  col: "1830 Book of Mormon",
+                  text: p3[1],
+                  route: { view: "lds_bom1830_chapter", book: b3.n, chapter: c3.c, highlightPara: p3[0] }
+                });
+              }
+            }
           }
         }
       }
@@ -1666,7 +1990,7 @@ mark {
       type: "text",
       id: "jump-input",
       className: "jump-input",
-      placeholder: "Matt 25:25, 4:34, Bukhari 5134, Muslim 8a",
+      placeholder: "Matt 25:25, 4:34, 2 Nephi 25:23, D&C 130:22",
       "aria-label": "Jump to reference",
       autocomplete: "off",
       autocapitalize: "off",
@@ -1705,7 +2029,7 @@ mark {
     appEl.appendChild(el("div", { className: "card" }, [
       el("div", { className: "sec-title", text: "Jump to Reference" }),
       jumpForm,
-      el("p", { className: "hint", text: "Works with Bible (Matt 25:25, Matt 25 25, Gen 1), Quran (4:34, Al-Nisa 34), and Hadiths (Bukhari 5134, Muslim 8a)." }),
+      el("p", { className: "hint", text: "Works with Bible (Matt 25:25, Gen 1), Quran (4:34, Al-Nisa 34), Hadiths (Bukhari 5134, Muslim 8a), and LDS (2 Nephi 25:23, D&C 130:22, OD 1)." }),
       errBox
     ]));
 
@@ -1732,6 +2056,18 @@ mark {
         el("div", { className: "rb-main" }, [
           el("div", { className: "rb-title", text: "Islam" }),
           el("div", { className: "rb-sub", text: "Quran (3 translations) · Sahih al-Bukhari · Sahih Muslim" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-rel-lds",
+        className: "row-btn religion-card lds",
+        onClick: function() { pushRoute({ view: "lds_hub" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Mormonism (LDS)" }),
+          el("div", { className: "rb-sub", text: "Book of Mormon (2013 & 1830) · D&C · Pearl of Great Price · King Follett" })
         ]),
         el("span", { className: "rb-chev", text: "›" })
       ])
@@ -2400,6 +2736,796 @@ mark {
     }
   }
 
+  // =========================================================================
+  // MORMONISM (LDS) VIEWS
+  // =========================================================================
+  function renderLdsHub() {
+    titleEl.textContent = "Mormonism (LDS)";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    if (!hasLdsData()) {
+      var notice = el("div", { className: "card" }, [
+        el("div", { className: "sec-title", text: "Library Update Needed" }),
+        el("p", {
+          className: "hint",
+          text: "Your saved library pack does not include the Mormonism (LDS) texts yet. Open Library & Storage and re-import your updated reference-library-pack.gz to add all 5 LDS texts."
+        })
+      ]);
+      appEl.appendChild(notice);
+      return;
+    }
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Standard Works (2013 Official LDS)" }));
+    appEl.appendChild(el("div", { className: "list" }, [
+      el("button", {
+        type: "button",
+        id: "btn-lds-bom",
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "lds_books", col: "lds_bom" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Book of Mormon (2013)" }),
+          el("div", { className: "rb-sub", text: "15 books · 239 chapters · 6,604 verses" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-lds-dc",
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "lds_dc_sections" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Doctrine & Covenants" }),
+          el("div", { className: "rb-sub", text: "138 sections · Official Declarations 1 & 2" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-lds-pgp",
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "lds_books", col: "lds_pgp" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "Pearl of Great Price" }),
+          el("div", { className: "rb-sub", text: "5 books · 16 chapters · 635 verses" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ])
+    ]));
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Historical & Primary Texts" }));
+    appEl.appendChild(el("div", { className: "list" }, [
+      el("button", {
+        type: "button",
+        id: "btn-lds-bom1830",
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "lds_bom1830_books" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "1830 Original Book of Mormon" }),
+          el("div", { className: "rb-sub", text: "15 books · 114 original chapters · Title Page & Preface" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]),
+      el("button", {
+        type: "button",
+        id: "btn-lds-kfd",
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "lds_kfd_sections" }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: "King Follett Discourse (1844)" }),
+          el("div", { className: "rb-sub", text: "21 topical sections · 61 paragraphs · Apr 7, 1844" })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ])
+    ]));
+  }
+
+  function renderLdsBooks(route) {
+    var isBom = route.col === "lds_bom";
+    var books = isBom ? (BOOT.bomBooks || []) : (BOOT.pgpBooks || []);
+    titleEl.textContent = isBom ? "Book of Mormon (2013)" : "Pearl of Great Price";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var filterTerm = "";
+    var listEl = el("div", { className: "list" });
+
+    function drawList() {
+      listEl.textContent = "";
+      var ft = filterTerm.toLowerCase();
+      for (var i = 0; i < books.length; i++) {
+        var b = books[i];
+        if (ft && b[1].toLowerCase().indexOf(ft) === -1) continue;
+        (function(book) {
+          listEl.appendChild(el("button", {
+            type: "button",
+            className: "row-btn",
+            onClick: function() {
+              if (book[2] === 1) {
+                pushRoute({ view: "lds_chapter", col: route.col, book: book[0], chapter: 1 });
+              } else {
+                pushRoute({ view: "lds_chapters", col: route.col, book: book[0] });
+              }
+            }
+          }, [
+            el("div", { className: "rb-main" }, [
+              el("div", { className: "rb-title", text: book[1] }),
+              el("div", { className: "rb-sub", text: book[2] + (book[2] === 1 ? " chapter" : " chapters") })
+            ]),
+            el("span", { className: "rb-chev", text: "›" })
+          ]));
+        })(b);
+      }
+    }
+
+    if (books.length > 6) {
+      appEl.appendChild(el("input", {
+        type: "search",
+        className: "filter-input",
+        placeholder: "Filter books…",
+        "aria-label": "Filter books",
+        onInput: function(e) {
+          filterTerm = e.target.value;
+          drawList();
+        }
+      }));
+    }
+    appEl.appendChild(listEl);
+    drawList();
+  }
+
+  function renderLdsChapters(route) {
+    var isBom = route.col === "lds_bom";
+    var bm = isBom ? findBomBookMeta(route.book) : findPgpBookMeta(route.book);
+    titleEl.textContent = bm[1];
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Choose a chapter (" + bm[2] + ")" }));
+    var grid = el("div", { className: "chap-grid" });
+    for (var c = 1; c <= bm[2]; c++) {
+      (function(chNum) {
+        grid.appendChild(el("button", {
+          type: "button",
+          className: "chap-btn",
+          text: String(chNum),
+          onClick: function() {
+            pushRoute({ view: "lds_chapter", col: route.col, book: route.book, chapter: chNum });
+          }
+        }));
+      })(c);
+    }
+    appEl.appendChild(grid);
+  }
+
+  async function renderLdsChapter(route) {
+    var isBom = route.col === "lds_bom";
+    var books = isBom ? (BOOT.bomBooks || []) : (BOOT.pgpBooks || []);
+    var bm = books[route.book - 1];
+    titleEl.textContent = bm[1] + " " + route.chapter;
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening " + bm[1] + " " + route.chapter + "…" }));
+
+    var ds = await loadDataset(route.col);
+    if (currentRoute() !== route) return;
+
+    var ch = ds.books[route.book - 1].chapters[route.chapter - 1];
+    appEl.textContent = "";
+
+    function makeNavBar() {
+      var prevDis = route.chapter <= 1 && route.book <= 1;
+      var nextDis = route.chapter >= bm[2] && route.book >= books.length;
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "← Prev",
+          disabled: prevDis,
+          onClick: function() {
+            if (route.chapter > 1) {
+              replaceRoute({ view: "lds_chapter", col: route.col, book: route.book, chapter: route.chapter - 1 });
+            } else if (route.book > 1) {
+              var pb = books[route.book - 2];
+              replaceRoute({ view: "lds_chapter", col: route.col, book: pb[0], chapter: pb[2] });
+            }
+            window.scrollTo(0, 0);
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: bm[2] === 1 ? "Books" : "Chapters",
+          onClick: function() {
+            if (bm[2] === 1) pushRoute({ view: "lds_books", col: route.col });
+            else pushRoute({ view: "lds_chapters", col: route.col, book: route.book });
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Next →",
+          disabled: nextDis,
+          onClick: function() {
+            if (route.chapter < bm[2]) {
+              replaceRoute({ view: "lds_chapter", col: route.col, book: route.book, chapter: route.chapter + 1 });
+            } else if (route.book < books.length) {
+              replaceRoute({ view: "lds_chapter", col: route.col, book: route.book + 1, chapter: 1 });
+            }
+            window.scrollTo(0, 0);
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeNavBar());
+    var frag = document.createDocumentFragment();
+    for (var vi = 0; vi < ch.verses.length; vi++) {
+      var vNum = ch.verses[vi][0];
+      var vTxt = ch.verses[vi][1];
+      var isHl = route.highlightVerse === vNum;
+      frag.appendChild(el("article", {
+        className: "verse-card" + (isHl ? " hl" : ""),
+        "data-verse": vNum
+      }, [
+        el("span", { className: "v-num", text: String(vNum) }),
+        el("span", { className: "v-text", text: vTxt })
+      ]));
+    }
+    appEl.appendChild(frag);
+    appEl.appendChild(makeNavBar());
+
+    if (route.highlightVerse) {
+      scrollToHighlight('[data-verse="' + route.highlightVerse + '"]', false);
+    }
+  }
+
+  function renderLdsDcSections() {
+    titleEl.textContent = "Doctrine & Covenants";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var ods = BOOT.dcOds || [[1, "Official Declaration 1", 21], [2, "Official Declaration 2", 19]];
+    appEl.appendChild(el("div", { className: "sec-title", text: "Official Declarations" }));
+    appEl.appendChild(el("div", { className: "list" }, ods.map(function(od) {
+      var sub = od[0] === 1
+        ? ("1890 Manifesto · " + od[2] + " paragraphs")
+        : ("1978 Priesthood Announcement · " + od[2] + " paragraphs");
+      return el("button", {
+        type: "button",
+        id: "btn-dc-od-" + od[0],
+        className: "row-btn",
+        onClick: function() { pushRoute({ view: "lds_dc_od", od: od[0] }); }
+      }, [
+        el("div", { className: "rb-main" }, [
+          el("div", { className: "rb-title", text: od[1] }),
+          el("div", { className: "rb-sub", text: sub })
+        ]),
+        el("span", { className: "rb-chev", text: "›" })
+      ]);
+    })));
+
+    var totalSec = BOOT.dcSections || 138;
+    appEl.appendChild(el("div", { className: "sec-title", text: "Sections (1–" + totalSec + ")" }));
+    var grid = el("div", { className: "chap-grid" });
+    for (var s = 1; s <= totalSec; s++) {
+      (function(secNum) {
+        grid.appendChild(el("button", {
+          type: "button",
+          className: "chap-btn",
+          text: String(secNum),
+          onClick: function() { pushRoute({ view: "lds_dc_section", section: secNum }); }
+        }));
+      })(s);
+    }
+    appEl.appendChild(grid);
+  }
+
+  async function renderLdsDcSection(route) {
+    var totalSec = BOOT.dcSections || 138;
+    titleEl.textContent = "D&C " + route.section;
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening D&C " + route.section + "…" }));
+
+    var ds = await loadDataset("lds_dc");
+    if (currentRoute() !== route) return;
+
+    var sec = ds.sections[route.section - 1];
+    appEl.textContent = "";
+
+    function makeNavBar() {
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "← Prev",
+          disabled: route.section <= 1,
+          onClick: function() {
+            if (route.section > 1) {
+              replaceRoute({ view: "lds_dc_section", section: route.section - 1 });
+              window.scrollTo(0, 0);
+            }
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Sections",
+          onClick: function() { pushRoute({ view: "lds_dc_sections" }); }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Next →",
+          onClick: function() {
+            if (route.section < totalSec) {
+              replaceRoute({ view: "lds_dc_section", section: route.section + 1 });
+            } else {
+              replaceRoute({ view: "lds_dc_od", od: 1 });
+            }
+            window.scrollTo(0, 0);
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeNavBar());
+    var frag = document.createDocumentFragment();
+    for (var vi = 0; vi < sec.verses.length; vi++) {
+      var vNum = sec.verses[vi][0];
+      var vTxt = sec.verses[vi][1];
+      var isHl = route.highlightVerse === vNum;
+      frag.appendChild(el("article", {
+        className: "verse-card" + (isHl ? " hl" : ""),
+        "data-verse": vNum
+      }, [
+        el("span", { className: "v-num", text: String(vNum) }),
+        el("span", { className: "v-text", text: vTxt })
+      ]));
+    }
+    appEl.appendChild(frag);
+    appEl.appendChild(makeNavBar());
+
+    if (route.highlightVerse) {
+      scrollToHighlight('[data-verse="' + route.highlightVerse + '"]', false);
+    }
+  }
+
+  async function renderLdsDcOd(route) {
+    titleEl.textContent = "Official Declaration " + route.od;
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening Official Declaration " + route.od + "…" }));
+
+    var ds = await loadDataset("lds_dc");
+    if (currentRoute() !== route) return;
+
+    var ods = ds.official_declarations || [];
+    var od = ods.find(function(x) { return x.n === route.od; }) || ods[0];
+    var totalSec = BOOT.dcSections || 138;
+    appEl.textContent = "";
+
+    function makeNavBar() {
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "← Prev",
+          onClick: function() {
+            if (od.n > 1) replaceRoute({ view: "lds_dc_od", od: od.n - 1 });
+            else replaceRoute({ view: "lds_dc_section", section: totalSec });
+            window.scrollTo(0, 0);
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Sections",
+          onClick: function() { pushRoute({ view: "lds_dc_sections" }); }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Next →",
+          disabled: od.n >= ods.length,
+          onClick: function() {
+            if (od.n < ods.length) {
+              replaceRoute({ view: "lds_dc_od", od: od.n + 1 });
+              window.scrollTo(0, 0);
+            }
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeNavBar());
+    appEl.appendChild(el("div", { className: "sec-heading", text: od.title }));
+    var frag = document.createDocumentFragment();
+    for (var pi = 0; pi < od.paragraphs.length; pi++) {
+      var pNum = od.paragraphs[pi][0];
+      var pTxt = od.paragraphs[pi][1];
+      var isHl = route.highlightPara === pNum;
+      frag.appendChild(el("article", {
+        className: "verse-card" + (isHl ? " hl" : ""),
+        "data-para": pNum
+      }, [
+        el("span", { className: "v-num", text: "¶" + pNum }),
+        el("span", { className: "v-text", text: pTxt })
+      ]));
+    }
+    appEl.appendChild(frag);
+    appEl.appendChild(makeNavBar());
+
+    if (route.highlightPara) {
+      scrollToHighlight('[data-para="' + route.highlightPara + '"]', false);
+    }
+  }
+
+  function renderLdsKfdSections() {
+    titleEl.textContent = "King Follett Discourse";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var secs = BOOT.kfdSections || [];
+    appEl.appendChild(el("div", { className: "meta-banner", text: "Joseph Smith, Jr. · April 7, 1844 General Conference (Nauvoo, IL) · 21 topical sections, 61 paragraphs" }));
+
+    appEl.appendChild(el("button", {
+      type: "button",
+      id: "btn-kfd-all",
+      className: "row-btn",
+      style: "margin-bottom:12px",
+      onClick: function() { pushRoute({ view: "lds_kfd_reader", section: 0 }); }
+    }, [
+      el("div", { className: "rb-main" }, [
+        el("div", { className: "rb-title", text: "Read Full Discourse" }),
+        el("div", { className: "rb-sub", text: "All 21 sections · 61 paragraphs continuously" })
+      ]),
+      el("span", { className: "rb-chev", text: "›" })
+    ]));
+
+    appEl.appendChild(el("div", { className: "sec-title", text: "Topical Sections (" + secs.length + ")" }));
+    var listEl = el("div", { className: "list" });
+    for (var i = 0; i < secs.length; i++) {
+      (function(s) {
+        listEl.appendChild(el("button", {
+          type: "button",
+          className: "row-btn",
+          onClick: function() { pushRoute({ view: "lds_kfd_reader", section: s[0] }); }
+        }, [
+          el("div", { className: "rb-main" }, [
+            el("div", { className: "rb-title", text: s[0] + ". " + s[1] }),
+            el("div", { className: "rb-sub", text: s[2] + (s[2] === 1 ? " paragraph" : " paragraphs") })
+          ]),
+          el("span", { className: "rb-chev", text: "›" })
+        ]));
+      })(secs[i]);
+    }
+    appEl.appendChild(listEl);
+  }
+
+  async function renderLdsKfdReader(route) {
+    var isAll = !route.section || route.section === 0;
+    titleEl.textContent = isAll ? "King Follett (Full)" : ("King Follett · Sec. " + route.section);
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening King Follett Discourse…" }));
+
+    var ds = await loadDataset("lds_kfd");
+    if (currentRoute() !== route) return;
+
+    appEl.textContent = "";
+    var total = ds.sections.length;
+
+    function makeNavBar() {
+      if (isAll) {
+        return el("div", { className: "nav-bar" }, [
+          el("button", {
+            type: "button",
+            className: "btn-outline",
+            text: "Sections (" + total + ")",
+            onClick: function() { pushRoute({ view: "lds_kfd_sections" }); }
+          })
+        ]);
+      }
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "← Prev",
+          disabled: route.section <= 1,
+          onClick: function() {
+            if (route.section > 1) {
+              replaceRoute({ view: "lds_kfd_reader", section: route.section - 1 });
+              window.scrollTo(0, 0);
+            }
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Sections",
+          onClick: function() { pushRoute({ view: "lds_kfd_sections" }); }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Next →",
+          disabled: route.section >= total,
+          onClick: function() {
+            if (route.section < total) {
+              replaceRoute({ view: "lds_kfd_reader", section: route.section + 1 });
+              window.scrollTo(0, 0);
+            }
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeNavBar());
+    var toShow = isAll ? ds.sections : [ds.sections[route.section - 1]];
+    var frag = document.createDocumentFragment();
+    for (var si = 0; si < toShow.length; si++) {
+      var sec = toShow[si];
+      frag.appendChild(el("div", { className: "sec-heading", text: sec.n + ". " + sec.title }));
+      for (var pi = 0; pi < sec.paragraphs.length; pi++) {
+        var pNum = sec.paragraphs[pi][0];
+        var pTxt = sec.paragraphs[pi][1];
+        var isHl = route.highlightPara === pNum;
+        frag.appendChild(el("article", {
+          className: "verse-card" + (isHl ? " hl" : ""),
+          "data-para": pNum
+        }, [
+          el("span", { className: "v-num", text: "¶" + pNum }),
+          el("span", { className: "v-text", text: pTxt })
+        ]));
+      }
+    }
+    appEl.appendChild(frag);
+    appEl.appendChild(makeNavBar());
+
+    if (route.highlightPara) {
+      scrollToHighlight('[data-para="' + route.highlightPara + '"]', true);
+    }
+  }
+
+  function renderLdsBom1830Books() {
+    titleEl.textContent = "1830 Book of Mormon";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var books = BOOT.bom1830Books || [];
+    var fmCount = BOOT.bom1830FrontCount || 18;
+
+    appEl.appendChild(el("div", { className: "meta-banner", text: "1830 First Edition (Palmyra, NY) · Original chapters & paragraphs (no verse numbers)" }));
+
+    appEl.appendChild(el("button", {
+      type: "button",
+      id: "btn-bom1830-front",
+      className: "row-btn",
+      style: "margin-bottom:12px",
+      onClick: function() { pushRoute({ view: "lds_bom1830_front" }); }
+    }, [
+      el("div", { className: "rb-main" }, [
+        el("div", { className: "rb-title", text: "1830 Title Page & Preface" }),
+        el("div", { className: "rb-sub", text: "Front matter · " + fmCount + " paragraphs" })
+      ]),
+      el("span", { className: "rb-chev", text: "›" })
+    ]));
+
+    var filterTerm = "";
+    var listEl = el("div", { className: "list" });
+
+    function drawList() {
+      listEl.textContent = "";
+      var ft = filterTerm.toLowerCase();
+      for (var i = 0; i < books.length; i++) {
+        var b = books[i];
+        if (ft && b[1].toLowerCase().indexOf(ft) === -1) continue;
+        (function(book) {
+          listEl.appendChild(el("button", {
+            type: "button",
+            className: "row-btn",
+            onClick: function() {
+              if (book[2] === 1) {
+                pushRoute({ view: "lds_bom1830_chapter", book: book[0], chapter: 1 });
+              } else {
+                pushRoute({ view: "lds_bom1830_chapters", book: book[0] });
+              }
+            }
+          }, [
+            el("div", { className: "rb-main" }, [
+              el("div", { className: "rb-title", text: book[1] }),
+              el("div", { className: "rb-sub", text: book[2] + (book[2] === 1 ? " original chapter" : " original chapters") })
+            ]),
+            el("span", { className: "rb-chev", text: "›" })
+          ]));
+        })(b);
+      }
+    }
+
+    appEl.appendChild(el("input", {
+      type: "search",
+      className: "filter-input",
+      placeholder: "Filter 1830 books…",
+      "aria-label": "Filter 1830 Book of Mormon books",
+      onInput: function(e) {
+        filterTerm = e.target.value;
+        drawList();
+      }
+    }));
+    appEl.appendChild(listEl);
+    drawList();
+  }
+
+  function renderLdsBom1830Chapters(route) {
+    var bm = findBom1830BookMeta(route.book);
+    titleEl.textContent = "1830 " + bm[1];
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+
+    var romans = bm[3] || [];
+    appEl.appendChild(el("div", { className: "sec-title", text: "Original 1830 Chapters (" + bm[2] + ")" }));
+    var grid = el("div", { className: "chap-grid" });
+    for (var c = 1; c <= bm[2]; c++) {
+      (function(chNum, rom) {
+        grid.appendChild(el("button", {
+          type: "button",
+          className: "chap-btn",
+          text: rom || String(chNum),
+          "aria-label": "Chapter " + chNum + (rom ? " (" + rom + ")" : ""),
+          onClick: function() {
+            pushRoute({ view: "lds_bom1830_chapter", book: route.book, chapter: chNum });
+          }
+        }));
+      })(c, romans[c - 1]);
+    }
+    appEl.appendChild(grid);
+  }
+
+  async function renderLdsBom1830Front(route) {
+    titleEl.textContent = "1830 Front Matter";
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening 1830 Title Page & Preface…" }));
+
+    var ds = await loadDataset("lds_bom1830");
+    if (currentRoute() !== route) return;
+
+    appEl.textContent = "";
+    function makeNavBar() {
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Books",
+          onClick: function() { pushRoute({ view: "lds_bom1830_books" }); }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "1 Nephi Ch. I →",
+          onClick: function() {
+            replaceRoute({ view: "lds_bom1830_chapter", book: 1, chapter: 1 });
+            window.scrollTo(0, 0);
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeNavBar());
+    appEl.appendChild(el("div", { className: "sec-heading", text: "1830 Title Page & Preface" }));
+    var fm = ds.front_matter || [];
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < fm.length; i++) {
+      var pNum = fm[i][0];
+      var pTxt = fm[i][1];
+      var isHl = route.highlightPara === pNum;
+      frag.appendChild(el("article", {
+        className: "verse-card" + (isHl ? " hl" : ""),
+        "data-para": pNum
+      }, [
+        el("span", { className: "v-num", text: "¶" + pNum }),
+        el("span", { className: "v-text", text: pTxt })
+      ]));
+    }
+    appEl.appendChild(frag);
+    appEl.appendChild(makeNavBar());
+
+    if (route.highlightPara) {
+      scrollToHighlight('[data-para="' + route.highlightPara + '"]', false);
+    }
+  }
+
+  async function renderLdsBom1830Chapter(route) {
+    var books = BOOT.bom1830Books || [];
+    var bm = books[route.book - 1];
+    var romLabel = (bm[3] && bm[3][route.chapter - 1]) ? bm[3][route.chapter - 1] : String(route.chapter);
+    titleEl.textContent = "1830 " + bm[1] + " " + romLabel;
+    backBtn.classList.remove("hidden");
+    appEl.textContent = "";
+    appEl.appendChild(el("div", { className: "loading-box", text: "Opening 1830 " + bm[1] + " Ch. " + romLabel + "…" }));
+
+    var ds = await loadDataset("lds_bom1830");
+    if (currentRoute() !== route) return;
+
+    var ch = ds.books[route.book - 1].chapters[route.chapter - 1];
+    appEl.textContent = "";
+
+    function makeNavBar() {
+      var nextDis = route.chapter >= bm[2] && route.book >= books.length;
+      return el("div", { className: "nav-bar" }, [
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "← Prev",
+          onClick: function() {
+            if (route.chapter > 1) {
+              replaceRoute({ view: "lds_bom1830_chapter", book: route.book, chapter: route.chapter - 1 });
+            } else if (route.book > 1) {
+              var pb = books[route.book - 2];
+              replaceRoute({ view: "lds_bom1830_chapter", book: pb[0], chapter: pb[2] });
+            } else {
+              replaceRoute({ view: "lds_bom1830_front" });
+            }
+            window.scrollTo(0, 0);
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: bm[2] === 1 ? "Books" : "Chapters",
+          onClick: function() {
+            if (bm[2] === 1) pushRoute({ view: "lds_bom1830_books" });
+            else pushRoute({ view: "lds_bom1830_chapters", book: route.book });
+          }
+        }),
+        el("button", {
+          type: "button",
+          className: "btn-outline",
+          text: "Next →",
+          disabled: nextDis,
+          onClick: function() {
+            if (route.chapter < bm[2]) {
+              replaceRoute({ view: "lds_bom1830_chapter", book: route.book, chapter: route.chapter + 1 });
+            } else if (route.book < books.length) {
+              replaceRoute({ view: "lds_bom1830_chapter", book: route.book + 1, chapter: 1 });
+            }
+            window.scrollTo(0, 0);
+          }
+        })
+      ]);
+    }
+
+    appEl.appendChild(makeNavBar());
+    appEl.appendChild(el("div", { className: "meta-banner", text: "1830 First Edition · " + bm[1] + " Chapter " + (ch.roman || route.chapter) + " (" + ch.paragraphs.length + " paragraphs)" }));
+
+    var frag = document.createDocumentFragment();
+    for (var pi = 0; pi < ch.paragraphs.length; pi++) {
+      var pNum = ch.paragraphs[pi][0];
+      var pTxt = ch.paragraphs[pi][1];
+      var isHl = route.highlightPara === pNum;
+      frag.appendChild(el("article", {
+        className: "verse-card" + (isHl ? " hl" : ""),
+        "data-para": pNum
+      }, [
+        el("span", { className: "v-num", text: "¶" + pNum }),
+        el("span", { className: "v-text", text: pTxt })
+      ]));
+    }
+    appEl.appendChild(frag);
+    appEl.appendChild(makeNavBar());
+
+    if (route.highlightPara) {
+      scrollToHighlight('[data-para="' + route.highlightPara + '"]', false);
+    }
+  }
+
   function renderSearch() {
     titleEl.textContent = "Keyword Search";
     backBtn.classList.remove("hidden");
@@ -2635,7 +3761,12 @@ mark {
           !Array.isArray(normalized.q_cq.surahs) || !normalized.q_cq.surahs.length ||
           !Array.isArray(normalized.q_si.surahs) || !normalized.q_si.surahs.length ||
           !Array.isArray(normalized.bukhari.hadiths) || !Array.isArray(normalized.bukhari.books) ||
-          !Array.isArray(normalized.muslim.hadiths) || !Array.isArray(normalized.muslim.books)) {
+          !Array.isArray(normalized.muslim.hadiths) || !Array.isArray(normalized.muslim.books) ||
+          !Array.isArray(normalized.lds_bom.books) || !normalized.lds_bom.books.length ||
+          !Array.isArray(normalized.lds_dc.sections) || !normalized.lds_dc.sections.length ||
+          !Array.isArray(normalized.lds_pgp.books) || !normalized.lds_pgp.books.length ||
+          !Array.isArray(normalized.lds_kfd.sections) || !normalized.lds_kfd.sections.length ||
+          !Array.isArray(normalized.lds_bom1830.books) || !normalized.lds_bom1830.books.length) {
         throw new Error("Library file structure is invalid. Existing data was not changed.");
       }
 
@@ -2716,7 +3847,7 @@ mark {
       await idbClearAll();
       DS_CACHE = {};
       LIB_META = null;
-      BOOT = { nwtBooks: [], surahs: [], bukBooks: [], musBooks: [] };
+      BOOT = { nwtBooks: [], surahs: [], bukBooks: [], musBooks: [], bomBooks: [], dcSections: 0, dcOds: [], pgpBooks: [], kfdSections: [], bom1830Books: [], bom1830FrontCount: 0 };
       rebuildSurahNameMap();
       state.searchResults = null;
       state.searchQuery = "";
@@ -2838,6 +3969,30 @@ mark {
         meta: counts.muslim ? (counts.muslim.books + " books · " + counts.muslim.hadiths.toLocaleString() + " hadiths") : "Loaded"
       }
     ];
+    if (hasLdsData()) {
+      rows.push(
+        {
+          name: "Book of Mormon (2013)",
+          meta: counts.lds_bom ? (counts.lds_bom.books + " books · " + counts.lds_bom.chapters + " chapters · " + counts.lds_bom.verses.toLocaleString() + " verses") : "Loaded"
+        },
+        {
+          name: "Doctrine & Covenants",
+          meta: counts.lds_dc ? (counts.lds_dc.sections + " sections · " + counts.lds_dc.verses.toLocaleString() + " verses · " + counts.lds_dc.ods + " Official Declarations") : "Loaded"
+        },
+        {
+          name: "Pearl of Great Price",
+          meta: counts.lds_pgp ? (counts.lds_pgp.books + " books · " + counts.lds_pgp.chapters + " chapters · " + counts.lds_pgp.verses.toLocaleString() + " verses") : "Loaded"
+        },
+        {
+          name: "King Follett Discourse (1844)",
+          meta: counts.lds_kfd ? (counts.lds_kfd.sections + " sections · " + counts.lds_kfd.paragraphs + " paragraphs") : "Loaded"
+        },
+        {
+          name: "1830 Original Book of Mormon",
+          meta: counts.lds_bom1830 ? (counts.lds_bom1830.books + " books · " + counts.lds_bom1830.chapters + " original chapters · " + counts.lds_bom1830.paragraphs.toLocaleString() + " paragraphs") : "Loaded"
+        }
+      );
+    }
 
     var listEl = el("div", { className: "lib-list", id: "library-collections-list" }, rows.map(function(r) {
       return el("div", { className: "lib-item" }, [
@@ -2869,7 +4024,7 @@ mark {
     ]);
 
     var infoCardChildren = [
-      el("div", { className: "sec-title", text: "Loaded Collections (6)" }),
+      el("div", { className: "sec-title", text: "Loaded Collections (" + rows.length + ")" }),
       el("p", {
         className: "hint",
         id: "library-import-date",
@@ -2942,6 +4097,19 @@ mark {
     else if (route.view === "quran_surah") renderQuranSurah(route);
     else if (route.view === "hadith_books") renderHadithBooks(route);
     else if (route.view === "hadith_book") renderHadithBook(route);
+    else if (route.view === "lds_hub") renderLdsHub();
+    else if (route.view === "lds_books") renderLdsBooks(route);
+    else if (route.view === "lds_chapters") renderLdsChapters(route);
+    else if (route.view === "lds_chapter") renderLdsChapter(route);
+    else if (route.view === "lds_dc_sections") renderLdsDcSections();
+    else if (route.view === "lds_dc_section") renderLdsDcSection(route);
+    else if (route.view === "lds_dc_od") renderLdsDcOd(route);
+    else if (route.view === "lds_kfd_sections") renderLdsKfdSections();
+    else if (route.view === "lds_kfd_reader") renderLdsKfdReader(route);
+    else if (route.view === "lds_bom1830_books") renderLdsBom1830Books();
+    else if (route.view === "lds_bom1830_chapters") renderLdsBom1830Chapters(route);
+    else if (route.view === "lds_bom1830_front") renderLdsBom1830Front(route);
+    else if (route.view === "lds_bom1830_chapter") renderLdsBom1830Chapter(route);
     else if (route.view === "search") renderSearch();
   }
 

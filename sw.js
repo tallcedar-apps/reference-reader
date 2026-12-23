@@ -1,7 +1,7 @@
 /* Offline Service Worker for Reference Reader.
    Caches only the empty app shell so it opens 100% offline from the home screen.
    Your imported library stays privately in IndexedDB on your device. */
-var CACHE = "reference-reader-v1.0.1";
+var CACHE = "reference-reader-v1.1.0";
 var FILES = [
   "./",
   "./index.html",
